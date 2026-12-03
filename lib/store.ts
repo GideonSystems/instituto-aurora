@@ -6,6 +6,7 @@ import { demoData } from "./demo";
 import { gateway, feeFor } from "./payments";
 import { creditsAvailable, localISO, newMeetUrl, parseLocal, withinFreeChange } from "./agenda";
 import { hasRisk, uid } from "./format";
+import { writeHolidays, writeProgram, writeSettings, writeTherapist, type Catalog } from "./catalog";
 import type {
   Appointment,
   Approval,
@@ -17,11 +18,13 @@ import type {
   PaymentMethod,
   Program,
   Role,
+  Session,
   Settings,
   Therapist,
 } from "./types";
 
-const KEY = "aurora.db.v1";
+type Result = { ok: true } | { ok: false; error: string };
+const KEY = "aurora.db.v2";
 let state: DB = baseDB;
 let loaded = false;
 const listeners = new Set<() => void>();
@@ -138,6 +141,23 @@ export const actions = {
   },
   logout() {
     mutate((d) => (d.session = null));
+  },
+  currentSession(): Session | null {
+    load();
+    return state.session;
+  },
+  setSession(sess: Session | null) {
+    mutate((d) => (d.session = sess));
+  },
+  /** Catálogo vindo do Supabase (fonte de verdade). Mantém o que é local: matrículas, agenda etc. */
+  setCatalog(c: Catalog) {
+    mutate((d) => {
+      d.tracks = c.tracks;
+      d.programs = c.programs;
+      d.therapists = c.therapists;
+      d.holidays = c.holidays;
+      d.settings = { ...d.settings, ...c.settings };
+    });
   },
   resetDemo() {
     loaded = true;
@@ -439,31 +459,56 @@ export const actions = {
       audit(d, actor, "ajuste_creditos", `${en.clientName}: ${delta > 0 ? "+" : ""}${delta} · ${reason}`);
     });
   },
-  saveProgram(p: Program) {
+  async saveProgram(p: Program): Promise<Result> {
+    load();
+    if (state.session?.real) {
+      const r = await writeProgram(p);
+      if (!r.ok) return r;
+    }
     mutate((d) => {
       const i = d.programs.findIndex((x) => x.id === p.id);
       if (i >= 0) d.programs[i] = p;
       else d.programs.push(p);
       audit(d, d.session?.name ?? "admin", "programa_salvo", p.name);
     });
+    return { ok: true };
   },
-  saveSettings(s: Settings) {
+  async saveSettings(s: Settings): Promise<Result> {
+    load();
+    if (state.session?.real) {
+      const r = await writeSettings(s);
+      if (!r.ok) return r;
+    }
     mutate((d) => {
       d.settings = s;
       audit(d, d.session?.name ?? "admin", "configuracoes", "Configurações atualizadas");
     });
+    return { ok: true };
   },
-  saveTherapist(t: Therapist) {
+  async saveTherapist(t: Therapist): Promise<Result> {
+    load();
+    if (state.session?.real) {
+      const r = await writeTherapist(t);
+      if (!r.ok) return r;
+    }
     mutate((d) => {
       const i = d.therapists.findIndex((x) => x.id === t.id);
       if (i >= 0) d.therapists[i] = t;
       audit(d, d.session?.name ?? "admin", "terapeuta_salvo", t.name);
     });
+    return { ok: true };
   },
-  setHolidays(list: string[]) {
+  async setHolidays(list: string[]): Promise<Result> {
+    load();
+    const clean = [...new Set(list)].sort();
+    if (state.session?.real) {
+      const r = await writeHolidays(clean);
+      if (!r.ok) return r;
+    }
     mutate((d) => {
-      d.holidays = [...new Set(list)].sort();
+      d.holidays = clean;
     });
+    return { ok: true };
   },
 };
 

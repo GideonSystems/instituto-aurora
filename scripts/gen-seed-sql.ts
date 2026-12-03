@@ -1,7 +1,7 @@
 // Gera supabase/migrations/..._seed.sql a partir de lib/seed.ts (fonte única do catálogo inicial).
 // Uso: npx tsx scripts/gen-seed-sql.ts
 import { writeFileSync } from "node:fs";
-import { holidays, programs, settings, therapists, tracks } from "../lib/seed";
+import { holidays, programs, PUBLIC_SETTING_KEYS, settings, therapists, tracks } from "../lib/seed";
 
 const q = (s: string) => `'${s.replace(/'/g, "''")}'`;
 const arr = (a: string[]) => `array[${a.map(q).join(",")}]::text[]`;
@@ -27,7 +27,7 @@ therapists.forEach((t) =>
   ),
 );
 holidays.forEach((d) => out.push(`insert into public.holidays (day) values (${q(d)}) on conflict do nothing;`));
-const pub = new Set(["startHour", "endHour", "approvalFromHour", "lateSlotNeedsApproval", "minAdvanceHours", "rescheduleDeadlineHours", "pixExpiryMinutes", "passFee", "pixDirectEnabled", "consentVersion"]);
+const pub = PUBLIC_SETTING_KEYS;
 Object.entries(settings).forEach(([k, v]) =>
   out.push(`insert into public.settings (key,value,is_public) values (${q(k)},${q(JSON.stringify(v))}::jsonb,${pub.has(k)}) on conflict (key) do nothing;`),
 );

@@ -32,7 +32,7 @@ export function demoData(db: DB, now: Date): DB {
       {
         id: "enr-demo-marina",
         programId: prog.id,
-        therapistId: "t-paula",
+        therapistId: "paula",
         clientName: "Marina Souza",
         clientEmail: "marina@exemplo.com",
         phone: "(11) 98888-1234",
@@ -49,7 +49,7 @@ export function demoData(db: DB, now: Date): DB {
       {
         id: "enr-demo-casal",
         programId: prog2.id,
-        therapistId: "t-david",
+        therapistId: "david",
         clientName: "Carlos Almeida",
         clientEmail: "carlos@exemplo.com",
         phone: "(21) 97777-4321",
@@ -102,9 +102,9 @@ export function demoData(db: DB, now: Date): DB {
       },
     ],
     appointments: [
-      apt("apt-d1", 1, at(-14, 11), "realizado", "enr-demo-marina", "t-paula"),
-      apt("apt-d2", 2, at(-7, 15), "realizado", "enr-demo-marina", "t-paula"),
-      apt("apt-d3", 3, at(2, 14), "confirmado", "enr-demo-marina", "t-paula"),
+      apt("apt-d1", 1, at(-14, 11), "realizado", "enr-demo-marina", "paula"),
+      apt("apt-d2", 2, at(-7, 15), "realizado", "enr-demo-marina", "paula"),
+      apt("apt-d3", 3, at(2, 14), "confirmado", "enr-demo-marina", "paula"),
     ],
     checkins: [
       {

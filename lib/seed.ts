@@ -10,7 +10,7 @@ const s = (no: number, theme: string, goal: string, task: string): SessionTempla
 
 export const tracks: Track[] = [
   {
-    id: "trilha-reconstruir",
+    id: "eu-preciso-me-reconstruir",
     slug: "eu-preciso-me-reconstruir",
     name: "Eu preciso me reconstruir",
     summary: "Para quem quer olhar para dentro com calma: ansiedade, autoestima, autoconhecimento e padrões emocionais que se repetem.",
@@ -18,7 +18,7 @@ export const tracks: Track[] = [
     accent: "#1b5a49",
   },
   {
-    id: "trilha-reencontrar",
+    id: "nos-precisamos-nos-reencontrar",
     slug: "nos-precisamos-nos-reencontrar",
     name: "Nós precisamos nos reencontrar",
     summary: "Para casais em momento de distância: conflitos, comunicação, confiança e o caminho de volta um ao outro.",
@@ -26,7 +26,7 @@ export const tracks: Track[] = [
     accent: "#8a6a12",
   },
   {
-    id: "trilha-intimidade",
+    id: "queremos-aprofundar-nossa-intimidade",
     slug: "queremos-aprofundar-nossa-intimidade",
     name: "Queremos aprofundar nossa intimidade",
     summary: "Para casais que desejam crescer em cumplicidade e intimidade conjugal, à luz dos princípios bíblicos.",
@@ -37,9 +37,9 @@ export const tracks: Track[] = [
 
 export const programs: Program[] = [
   {
-    id: "prog-respirar",
+    id: "respirar-de-novo",
     slug: "respirar-de-novo",
-    trackId: "trilha-reconstruir",
+    trackId: "eu-preciso-me-reconstruir",
     name: "Respirar de Novo",
     tagline: "Oito encontros para desacelerar a mente e entender o que a ansiedade tenta dizer.",
     format: "individual",
@@ -70,9 +70,9 @@ export const programs: Program[] = [
     ],
   },
   {
-    id: "prog-reencontro-comigo",
+    id: "reencontro-comigo",
     slug: "reencontro-comigo",
-    trackId: "trilha-reconstruir",
+    trackId: "eu-preciso-me-reconstruir",
     name: "Reencontro Comigo",
     tagline: "Oito encontros para reconhecer o seu valor e escolher a vida com mais verdade.",
     format: "individual",
@@ -103,9 +103,9 @@ export const programs: Program[] = [
     ],
   },
   {
-    id: "prog-voltar-conversar",
+    id: "voltar-a-conversar",
     slug: "voltar-a-conversar",
-    trackId: "trilha-reencontrar",
+    trackId: "nos-precisamos-nos-reencontrar",
     name: "Voltar a Conversar",
     tagline: "Oito encontros para o casal sair do ciclo de discussões e reaprender a se escutar.",
     format: "casal",
@@ -136,9 +136,9 @@ export const programs: Program[] = [
     ],
   },
   {
-    id: "prog-terreno-firme",
+    id: "terreno-firme",
     slug: "terreno-firme",
-    trackId: "trilha-reencontrar",
+    trackId: "nos-precisamos-nos-reencontrar",
     name: "Terreno Firme",
     tagline: "Oito encontros para reconstruir confiança e voltar a caminhar na mesma direção.",
     format: "casal",
@@ -169,9 +169,9 @@ export const programs: Program[] = [
     ],
   },
   {
-    id: "prog-alianca-viva",
+    id: "alianca-viva",
     slug: "alianca-viva",
-    trackId: "trilha-intimidade",
+    trackId: "queremos-aprofundar-nossa-intimidade",
     name: "Aliança Viva",
     tagline: "Oito encontros para cultivar cumplicidade, afeto e propósito no casamento.",
     format: "casal",
@@ -202,9 +202,9 @@ export const programs: Program[] = [
     ],
   },
   {
-    id: "prog-jardim-a-dois",
+    id: "jardim-a-dois",
     slug: "jardim-a-dois",
-    trackId: "trilha-intimidade",
+    trackId: "queremos-aprofundar-nossa-intimidade",
     name: "Jardim a Dois",
     tagline: "Oito encontros para cuidar da intimidade conjugal com respeito, diálogo e delicadeza.",
     format: "casal",
@@ -238,7 +238,7 @@ export const programs: Program[] = [
 
 export const therapists: Therapist[] = [
   {
-    id: "t-paula",
+    id: "paula",
     name: "Psi. Paula Cardoso",
     short: "Paula",
     email: "paula@institutoaurora.example",
@@ -250,7 +250,7 @@ export const therapists: Therapist[] = [
     programIds: "all",
   },
   {
-    id: "t-david",
+    id: "david",
     name: "Psi. David Santos",
     short: "David",
     email: "david@institutoaurora.example",
@@ -298,6 +298,14 @@ export const holidays: string[] = [
   "2027-11-15",
   "2027-12-25",
 ];
+
+/** Configurações que o navegador pode ler sem login (ex.: regras de agenda e taxas). O resto fica só no servidor. */
+export const PUBLIC_SETTING_KEYS = new Set([
+  "startHour", "endHour", "approvalFromHour", "lateSlotNeedsApproval", "minAdvanceHours",
+  "rescheduleDeadlineHours", "lateRescheduleNeedsApproval", "pixExpiryMinutes", "passFee",
+  "pixFeePct", "cardFeeBasePct", "cardFeePerInstallmentPct", "pixDirectEnabled",
+  "pixDirectNeedsApproval", "consentVersion",
+]);
 
 export const baseDB: DB = {
   tracks,

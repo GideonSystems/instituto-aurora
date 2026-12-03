@@ -6,6 +6,7 @@ import { Wordmark } from "@/components/Logo";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { RegisterSW } from "@/components/RegisterSW";
+import { AuthSync } from "@/components/AuthSync";
 
 const display = Cormorant_Garamond({
   variable: "--font-cormorant",
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </main>
         <SiteFooter />
         <RegisterSW />
+        <AuthSync />
       </body>
     </html>
   );

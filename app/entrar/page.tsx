@@ -5,8 +5,7 @@ import { useRouter } from "next/navigation";
 import { Mark } from "@/components/Logo";
 import { actions } from "@/lib/store";
 import { validEmail } from "@/lib/format";
-
-const DEMO_CODE = "123456";
+import { supabaseBrowser } from "@/lib/supabase/browser";
 
 const demos = [
   { label: "Cliente (jornada em andamento)", email: "marina@exemplo.com" },
@@ -20,26 +19,47 @@ export default function Entrar() {
   const [step, setStep] = useState<"email" | "code">("email");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  function go(role: string | null) {
-    if (!role) {
-      setError("Não encontramos uma matrícula com este e-mail. Use o e-mail do pagamento ou escolha um programa para começar.");
-      setStep("email");
-      return;
-    }
-    router.push(role === "admin" ? "/admin" : role === "terapeuta" ? "/terapeuta" : "/jornada");
-  }
-
-  function sendCode(e: React.FormEvent) {
+  async function sendCode(e: React.FormEvent) {
     e.preventDefault();
     if (!validEmail(email)) return setError("Digite um e-mail válido, por exemplo nome@email.com.");
     setError("");
+    setBusy(true);
+    const { error: err } = await supabaseBrowser().auth.signInWithOtp({
+      email: email.trim().toLowerCase(),
+      options: { shouldCreateUser: true },
+    });
+    setBusy(false);
+    if (err) {
+      setError(
+        err.status === 429
+          ? "Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente de novo."
+          : "Não conseguimos enviar o código agora. Confira o e-mail e tente de novo.",
+      );
+      return;
+    }
     setStep("code");
   }
-  function verify(e: React.FormEvent) {
+
+  async function verify(e: React.FormEvent) {
     e.preventDefault();
-    if (code !== DEMO_CODE) return setError("Código incorreto. No modo de demonstração, use 123456.");
-    go(actions.loginByEmail(email));
+    setError("");
+    setBusy(true);
+    const { error: err } = await supabaseBrowser().auth.verifyOtp({
+      email: email.trim().toLowerCase(),
+      token: code,
+      type: "email",
+    });
+    setBusy(false);
+    if (err) return setError("Código incorreto ou vencido. Confira o e-mail ou peça um novo código.");
+    // O AuthSync liga o login ao perfil e define o papel; vamos para a jornada e o cabeçalho leva ao painel certo.
+    router.push("/jornada");
+  }
+
+  function demo(addr: string) {
+    const role = actions.loginByEmail(addr);
+    router.push(role === "admin" ? "/admin" : role === "terapeuta" ? "/terapeuta" : "/jornada");
   }
 
   return (
@@ -58,17 +78,17 @@ export default function Entrar() {
               <input id="e" type="email" inputMode="email" autoComplete="email" className="field" value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
             {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-            <button className="btn btn-primary w-full">Receber código</button>
+            <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Enviando…" : "Receber código"}</button>
           </form>
         ) : (
           <form onSubmit={verify} noValidate className="space-y-4">
             <div>
               <label htmlFor="c" className="label">Código enviado para {email}</label>
-              <input id="c" inputMode="numeric" autoComplete="one-time-code" maxLength={6} className="field tabular text-center text-2xl tracking-[0.5em]" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} autoFocus />
-              <p className="hint">Modo de demonstração: o código é {DEMO_CODE}.</p>
+              <input id="c" inputMode="numeric" autoComplete="one-time-code" maxLength={8} className="field tabular text-center text-2xl tracking-[0.4em]" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} autoFocus />
+              <p className="hint">O código chega em instantes. Olhe também a caixa de spam.</p>
             </div>
             {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-            <button className="btn btn-primary w-full">Entrar</button>
+            <button className="btn btn-primary w-full" disabled={busy || code.length < 6}>{busy ? "Entrando…" : "Entrar"}</button>
             <button type="button" className="w-full text-sm text-ink-soft underline underline-offset-4" onClick={() => { setStep("email"); setCode(""); setError(""); }}>
               Usar outro e-mail
             </button>
@@ -76,10 +96,11 @@ export default function Entrar() {
         )}
 
         <div className="mt-10 rounded-2xl border border-dashed border-line p-5">
-          <p className="text-sm font-semibold">Contas de demonstração</p>
+          <p className="text-sm font-semibold">Modo demonstração</p>
+          <p className="mt-1 text-xs text-ink-soft">Contas de teste com dados locais, sem e-mail. Não passam pelo Supabase.</p>
           <div className="mt-3 flex flex-col gap-2">
             {demos.map((d) => (
-              <button key={d.email} className="btn btn-ghost btn-sm justify-start text-emerald" onClick={() => go(actions.loginByEmail(d.email))}>
+              <button key={d.email} className="btn btn-ghost btn-sm justify-start text-emerald" onClick={() => demo(d.email)}>
                 {d.label}
               </button>
             ))}

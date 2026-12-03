@@ -333,26 +333,34 @@ function Programs() {
 function ProgramEditor({ initial, onClose }: { initial: Program; onClose: () => void }) {
   const db = useDB();
   const [p, setP] = useState<Program>(initial);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const isExisting = db.programs.some((x) => x.id === initial.id);
   const set = <K extends keyof Program>(k: K, v: Program[K]) => setP((x) => ({ ...x, [k]: v }));
-  const T = (label: string, k: "name" | "slug" | "tagline" | "promise", textarea = false) => (
+  const T = (label: string, k: "name" | "slug" | "tagline" | "promise", textarea = false, ro = false) => (
     <div>
       <label className="label" htmlFor={`f-${k}`}>{label}</label>
-      {textarea ? <textarea id={`f-${k}`} rows={2} className="field" value={p[k]} onChange={(e) => set(k, e.target.value)} /> : <input id={`f-${k}`} className="field" value={p[k]} onChange={(e) => set(k, e.target.value)} />}
+      {textarea ? <textarea id={`f-${k}`} rows={2} className="field" value={p[k]} onChange={(e) => set(k, e.target.value)} /> : <input id={`f-${k}`} className="field" readOnly={ro} value={p[k]} onChange={(e) => set(k, e.target.value)} />}
     </div>
   );
   return (
     <form
       className="space-y-6"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        actions.saveProgram({ ...p, draft: false, slug: p.slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-"), objectives: p.objectives.filter(Boolean) });
+        const slug = p.slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+        if (!slug || !p.name.trim()) return setErr("Informe o nome e o endereço do programa.");
+        setBusy(true);
+        const r = await actions.saveProgram({ ...p, id: isExisting ? p.id : slug, draft: false, slug, objectives: p.objectives.filter(Boolean) });
+        setBusy(false);
+        if (!r.ok) return setErr(`Não foi possível salvar: ${r.error}`);
         onClose();
       }}
     >
       <h2 className="text-3xl text-emerald">{initial.name}</h2>
       <div className="grid gap-4 md:grid-cols-2">
         {T("Nome comercial", "name")}
-        {T("Endereço (slug)", "slug")}
+        {T("Endereço (slug)", "slug", false, isExisting)}
       </div>
       {T("Frase de apresentação", "tagline")}
       <div>
@@ -420,8 +428,9 @@ function ProgramEditor({ initial, onClose }: { initial: Program; onClose: () => 
           ))}
         </div>
       </fieldset>
+      {err && <p role="alert" className="text-sm text-danger">{err}</p>}
       <div className="flex gap-3">
-        <button className="btn btn-primary">Salvar programa</button>
+        <button className="btn btn-primary" disabled={busy}>{busy ? "Salvando…" : "Salvar programa"}</button>
         <button type="button" className="btn btn-ghost text-ink-soft" onClick={onClose}>Cancelar</button>
       </div>
     </form>
@@ -434,6 +443,7 @@ function Team() {
   const db = useDB();
   const [hol, setHol] = useState(db.holidays.join("\n"));
   const [saved, setSaved] = useState(false);
+  const [err, setErr] = useState("");
   return (
     <div className="space-y-10">
       {db.therapists.map((t) => <TherapistRow key={t.id} t={t} />)}
@@ -442,8 +452,9 @@ function Team() {
         <p className="mt-1 text-sm text-ink-soft">Uma data por linha, no formato AAAA-MM-DD. Nesses dias não há horários na agenda.</p>
         <textarea rows={6} className="field tabular mt-3 max-w-xs" value={hol} onChange={(e) => { setHol(e.target.value); setSaved(false); }} aria-label="Feriados" />
         <div className="mt-3 flex items-center gap-3">
-          <button className="btn btn-primary btn-sm" onClick={() => { actions.setHolidays(hol.split("\n").map((x) => x.trim()).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x))); setSaved(true); }}>Salvar feriados</button>
+          <button className="btn btn-primary btn-sm" onClick={async () => { const r = await actions.setHolidays(hol.split("\n").map((x) => x.trim()).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x))); setErr(r.ok ? "" : r.error); setSaved(r.ok); }}>Salvar feriados</button>
           {saved && <span role="status" className="text-sm text-ok">Salvo.</span>}
+          {err && <span role="alert" className="text-sm text-danger">{err}</span>}
         </div>
       </section>
     </div>
@@ -453,6 +464,7 @@ function Team() {
 function TherapistRow({ t }: { t: Therapist }) {
   const [v, setV] = useState(t);
   const [saved, setSaved] = useState(false);
+  const [err, setErr] = useState("");
   return (
     <section className="rounded-2xl border border-line p-5">
       <h2 className="font-display text-3xl text-emerald">{t.name}</h2>
@@ -481,8 +493,9 @@ function TherapistRow({ t }: { t: Therapist }) {
         </div>
       </div>
       <div className="mt-4 flex items-center gap-3">
-        <button className="btn btn-primary btn-sm" onClick={() => { actions.saveTherapist(v); setSaved(true); }}>Salvar</button>
+        <button className="btn btn-primary btn-sm" onClick={async () => { const r = await actions.saveTherapist(v); setErr(r.ok ? "" : r.error); setSaved(r.ok); }}>Salvar</button>
         {saved && <span role="status" className="text-sm text-ok">Salvo.</span>}
+        {err && <span role="alert" className="text-sm text-danger">{err}</span>}
       </div>
     </section>
   );
@@ -492,6 +505,7 @@ function SettingsForm() {
   const db = useDB();
   const [s, setS] = useState<Settings>(db.settings);
   const [saved, setSaved] = useState(false);
+  const [err, setErr] = useState("");
   const num = (k: keyof Settings, label: string, hint?: string, step = 1) => (
     <div>
       <label className="label" htmlFor={`st-${k}`}>{label}</label>
@@ -505,7 +519,7 @@ function SettingsForm() {
     </label>
   );
   return (
-    <form className="space-y-8" onSubmit={(e) => { e.preventDefault(); actions.saveSettings(s); setSaved(true); }}>
+    <form className="space-y-8" onSubmit={async (e) => { e.preventDefault(); const r = await actions.saveSettings(s); setErr(r.ok ? "" : r.error); setSaved(r.ok); }}>
       <section>
         <h2 className="text-3xl text-emerald">Agenda</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
@@ -541,6 +555,7 @@ function SettingsForm() {
       <div className="flex items-center gap-3">
         <button className="btn btn-primary">Salvar configurações</button>
         {saved && <span role="status" className="text-sm text-ok">Salvo.</span>}
+        {err && <span role="alert" className="text-sm text-danger">{err}</span>}
       </div>
     </form>
   );

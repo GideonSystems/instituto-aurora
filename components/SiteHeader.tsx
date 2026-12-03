@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Wordmark } from "./Logo";
 import { actions, useDB } from "@/lib/store";
+import { supabaseBrowser } from "@/lib/supabase/browser";
 
 const links = [
   { href: "/#programas", label: "Programas" },
@@ -50,7 +51,10 @@ export function SiteHeader() {
                 <span className="sm:hidden">{s?.role === "cliente" ? "Jornada" : s?.role === "admin" ? "Painel" : "Agenda"}</span>
               </Link>
               <button
-                onClick={() => actions.logout()}
+                onClick={async () => {
+                  if (s.real) await supabaseBrowser().auth.signOut();
+                  actions.logout();
+                }}
                 className="hidden px-3 text-sm font-medium text-ink-soft hover:text-emerald sm:block"
               >
                 Sair

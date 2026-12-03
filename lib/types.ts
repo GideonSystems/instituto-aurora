@@ -193,6 +193,8 @@ export interface Session {
   role: Role;
   name: string;
   therapistId?: string;
+  /** true = login real no Supabase; false/ausente = conta de demonstração local. */
+  real?: boolean;
 }
 
 export interface DB {
