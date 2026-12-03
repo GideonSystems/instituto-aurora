@@ -1,0 +1,353 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
+import { CheckCircle2, Copy, CreditCard, Landmark, QrCode, ShieldCheck, TriangleAlert } from "lucide-react";
+import { actions, useDB, useReady } from "@/lib/store";
+import { brl, fmtCpf, fmtPhone, maskCpf, validCpf, validEmail } from "@/lib/format";
+import { feeFor } from "@/lib/payments";
+import type { PaymentMethod } from "@/lib/types";
+
+export function CheckoutView({ slug }: { slug: string }) {
+  const db = useDB();
+  const ready = useReady();
+  const router = useRouter();
+  const program = db.programs.find((p) => p.slug === slug);
+
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [cpf, setCpf] = useState("");
+  const [therapistId, setTherapistId] = useState("");
+  const [method, setMethod] = useState<PaymentMethod>("pix");
+  const [installments, setInstallments] = useState(1);
+  const [consent, setConsent] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [paymentId, setPaymentId] = useState<string | null>(null);
+
+  const therapists = useMemo(
+    () => (program ? db.therapists.filter((t) => t.programIds === "all" || t.programIds.includes(program.id)) : []),
+    [db.therapists, program],
+  );
+  const chosenTherapist = therapistId || therapists[0]?.id || "";
+
+  if (!program) {
+    return (
+      <section className="mx-auto max-w-xl px-5 py-24 text-center">
+        <h1 className="text-4xl text-emerald">{ready ? "Programa não encontrado" : "Carregando…"}</h1>
+        {ready && (
+          <Link href="/#programas" className="btn btn-primary mt-8">
+            Ver programas
+          </Link>
+        )}
+      </section>
+    );
+  }
+
+  if (paymentId) return <PaymentStep paymentId={paymentId} onDone={() => router.push("/jornada")} />;
+
+  const fee = feeFor(method, program.priceCents, installments, db.settings);
+  const total = program.priceCents + fee;
+  const parcel = Math.ceil(total / installments);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const er: Record<string, string> = {};
+    if (name.trim().split(/\s+/).length < 2) er.name = "Informe nome e sobrenome.";
+    if (!validEmail(email)) er.email = "Digite um e-mail válido, por exemplo nome@email.com.";
+    if (phone.replace(/\D/g, "").length < 10) er.phone = "Digite o WhatsApp com DDD.";
+    if (method === "pix" && !validCpf(cpf)) er.cpf = "O CPF é necessário para gerar o Pix. Confira os 11 dígitos.";
+    if (!chosenTherapist) er.therapist = "Escolha com quem você quer fazer o programa.";
+    if (!consent) er.consent = "Para continuar, aceite o termo de consentimento.";
+    setErrors(er);
+    if (Object.keys(er).length) {
+      requestAnimationFrame(() => document.getElementById("erros")?.focus());
+      return;
+    }
+    const { paymentId: pid } = actions.createCheckout({
+      program: program!,
+      therapistId: chosenTherapist,
+      name: name.trim(),
+      email,
+      phone,
+      cpfMasked: maskCpf(cpf),
+      method,
+      installments: method === "cartao" ? installments : 1,
+    });
+    window.scrollTo({ top: 0 });
+    setPaymentId(pid);
+  }
+
+  const methods: { id: PaymentMethod; label: string; desc: string; icon: React.ReactNode; show: boolean }[] = [
+    { id: "pix", label: "Pix automático", desc: "QR Code e copia e cola. Liberação imediata.", icon: <QrCode size={22} aria-hidden />, show: true },
+    { id: "cartao", label: "Cartão de crédito", desc: `Em até ${program.maxInstallments}x, em ambiente seguro.`, icon: <CreditCard size={22} aria-hidden />, show: true },
+    { id: "pix_direto", label: "Pix direto na chave", desc: "Sem taxa. A equipe confirma o recebimento.", icon: <Landmark size={22} aria-hidden />, show: db.settings.pixDirectEnabled },
+  ];
+
+  return (
+    <div className="mx-auto grid max-w-6xl gap-10 px-5 py-10 md:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] md:py-16">
+      <form onSubmit={submit} noValidate className="space-y-12">
+        <div>
+          <h1 className="text-[2.6rem] text-emerald md:text-5xl">Comece o {program.name}</h1>
+          <p className="mt-3 text-ink-soft">Uma tela só. Depois do pagamento, seus {program.sessions.length} encontros são liberados na hora.</p>
+        </div>
+
+        {Object.keys(errors).length > 0 && (
+          <div id="erros" tabIndex={-1} role="alert" className="rounded-2xl border border-danger/40 bg-[#fbeeee] p-5 text-sm text-danger">
+            <p className="flex items-center gap-2 font-semibold">
+              <TriangleAlert size={18} aria-hidden /> Falta pouco. Corrija estes itens:
+            </p>
+            <ul className="mt-2 list-disc pl-6">
+              {Object.entries(errors).map(([k, v]) => (
+                <li key={k}>{v}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <fieldset className="space-y-5">
+          <legend className="mb-5 font-display text-3xl text-emerald">Seus dados</legend>
+          <div>
+            <label htmlFor="name" className="label">Nome completo</label>
+            <input id="name" className="field" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!errors.name} />
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label htmlFor="email" className="label">E-mail</label>
+              <input id="email" type="email" inputMode="email" className="field" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!errors.email} />
+              <p className="hint">É com ele que você entra, sem senha.</p>
+            </div>
+            <div>
+              <label htmlFor="phone" className="label">WhatsApp</label>
+              <input id="phone" type="tel" inputMode="tel" className="field" autoComplete="tel" value={phone} onChange={(e) => setPhone(fmtPhone(e.target.value))} placeholder="(11) 90000-0000" aria-invalid={!!errors.phone} />
+            </div>
+          </div>
+          {method === "pix" && (
+            <div className="sm:max-w-xs">
+              <label htmlFor="cpf" className="label">CPF</label>
+              <input id="cpf" inputMode="numeric" className="field tabular" value={cpf} onChange={(e) => setCpf(fmtCpf(e.target.value))} placeholder="000.000.000-00" aria-invalid={!!errors.cpf} />
+              <p className="hint">Usado só para gerar o Pix. Não fica visível para ninguém.</p>
+            </div>
+          )}
+        </fieldset>
+
+        <fieldset>
+          <legend className="mb-5 font-display text-3xl text-emerald">Com quem você quer fazer</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {therapists.map((t) => (
+              <label
+                key={t.id}
+                className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-colors ${chosenTherapist === t.id ? "border-emerald bg-emerald-soft/60" : "border-line bg-[#fffdf8] hover:border-[#b9b29a]"}`}
+              >
+                <input type="radio" name="therapist" className="mt-1.5 accent-emerald" checked={chosenTherapist === t.id} onChange={() => setTherapistId(t.id)} />
+                <span>
+                  <span className="block font-display text-2xl leading-none text-emerald">{t.name}</span>
+                  <span className="mt-1 block text-sm text-ink-soft">{t.focus.join(" · ")}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend className="mb-5 font-display text-3xl text-emerald">Como prefere pagar</legend>
+          <div className="space-y-3">
+            {methods.filter((m) => m.show).map((m) => (
+              <label
+                key={m.id}
+                className={`flex cursor-pointer items-start gap-4 rounded-2xl border p-4 transition-colors ${method === m.id ? "border-emerald bg-emerald-soft/60" : "border-line bg-[#fffdf8] hover:border-[#b9b29a]"}`}
+              >
+                <input type="radio" name="method" className="mt-1.5 accent-emerald" checked={method === m.id} onChange={() => setMethod(m.id)} />
+                <span className="mt-0.5 text-emerald">{m.icon}</span>
+                <span className="flex-1">
+                  <span className="block font-semibold">{m.label}</span>
+                  <span className="block text-sm text-ink-soft">{m.desc}</span>
+                  {m.id === "cartao" && method === "cartao" && (
+                    <span className="mt-3 block">
+                      <label htmlFor="parc" className="label">Parcelas</label>
+                      <select id="parc" className="field sm:max-w-xs" value={installments} onChange={(e) => setInstallments(Number(e.target.value))}>
+                        {Array.from({ length: program.maxInstallments }, (_, i) => i + 1).map((n) => {
+                          const t = program.priceCents + feeFor("cartao", program.priceCents, n, db.settings);
+                          return (
+                            <option key={n} value={n}>
+                              {n}x de {brl(Math.ceil(t / n))}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </span>
+                  )}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div>
+          <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 ${errors.consent ? "border-danger" : "border-line"} bg-[#fffdf8]`}>
+            <input type="checkbox" className="mt-1.5 h-5 w-5 accent-emerald" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+            <span className="text-sm leading-relaxed text-ink-soft">
+              Li e aceito o termo de consentimento: autorizo o tratamento dos meus dados pessoais e de saúde pelo Instituto Aurora para a prestação do
+              atendimento (LGPD) e estou ciente do termo terapêutico do programa, com atendimento on-line. Versão {db.settings.consentVersion}.
+            </span>
+          </label>
+        </div>
+
+        <button type="submit" className="btn btn-primary w-full text-base sm:w-auto sm:min-w-72">
+          {method === "pix" ? "Gerar Pix" : method === "cartao" ? "Ir para o pagamento seguro" : "Ver dados para o Pix direto"}
+        </button>
+      </form>
+
+      <aside className="md:sticky md:top-24 md:self-start">
+        <div className="rounded-[28px] bg-emerald p-7 text-paper">
+          <p className="text-sm text-paper/70">Seu programa</p>
+          <p className="font-display text-[2.2rem] leading-none">{program.name}</p>
+          <p className="mt-2 text-sm text-paper/75">{program.sessions.length} encontros · {program.sessionMinutes} min cada</p>
+          <dl className="tabular mt-6 space-y-2 border-t border-paper/15 pt-5 text-sm">
+            <div className="flex justify-between"><dt>Programa</dt><dd>{brl(program.priceCents)}</dd></div>
+            {fee > 0 && <div className="flex justify-between text-paper/75"><dt>Taxa de processamento</dt><dd>{brl(fee)}</dd></div>}
+            <div className="flex justify-between border-t border-paper/15 pt-3 text-lg font-semibold">
+              <dt>Total</dt><dd>{brl(total)}</dd>
+            </div>
+            {method === "cartao" && installments > 1 && (
+              <p className="text-right text-paper/75">{installments}x de {brl(parcel)}</p>
+            )}
+          </dl>
+          <p className="mt-6 flex gap-2 text-xs text-paper/65">
+            <ShieldCheck size={16} className="shrink-0 text-gold" aria-hidden />
+            Pagamento processado pelo gateway. Nenhum dado de cartão passa por aqui.
+          </p>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function PaymentStep({ paymentId, onDone }: { paymentId: string; onDone: () => void }) {
+  const db = useDB();
+  const pay = db.payments.find((p) => p.id === paymentId);
+  const en = pay && db.enrollments.find((e) => e.id === pay.enrollmentId);
+  const prog = en && db.programs.find((p) => p.id === en.programId);
+  const [left, setLeft] = useState<number | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!pay?.expiresAt || pay.status !== "pendente") return;
+    const tick = () => {
+      const s = Math.max(0, Math.round((new Date(pay.expiresAt!).getTime() - Date.now()) / 1000));
+      setLeft(s);
+      if (s === 0) actions.expirePayment(pay.id);
+    };
+    tick();
+    const t = setInterval(tick, 1000);
+    return () => clearInterval(t);
+  }, [pay?.expiresAt, pay?.status, pay?.id]);
+
+  // Quando o pagamento é aprovado (webhook), a pessoa já entra na jornada.
+  useEffect(() => {
+    if (pay?.status === "aprovado" && en) actions.loginByEmail(en.clientEmail);
+  }, [pay?.status, en]);
+
+  if (!pay || !en || !prog) return null;
+  const mm = left === null ? "--" : String(Math.floor(left / 60)).padStart(2, "0");
+  const ss = left === null ? "--" : String(left % 60).padStart(2, "0");
+
+  if (pay.status === "aprovado") {
+    return (
+      <section className="mx-auto max-w-xl px-5 py-20 text-center">
+        <CheckCircle2 size={56} className="mx-auto text-ok" strokeWidth={1.3} aria-hidden />
+        <h1 className="mt-6 text-5xl text-emerald">Pagamento confirmado</h1>
+        <p className="mt-4 text-ink-soft">
+          Bem-vinda(o) ao {prog.name}. Seus {en.creditsTotal} encontros já estão liberados e enviamos um e-mail de boas-vindas para {en.clientEmail}.
+        </p>
+        <button onClick={onDone} className="btn btn-primary mt-8">Agendar meus encontros</button>
+      </section>
+    );
+  }
+
+  return (
+    <section className="mx-auto max-w-2xl px-5 py-12 md:py-16">
+      <div className="mb-6 rounded-xl border border-gold/60 bg-gold-pale px-4 py-3 text-sm text-gold-deep">
+        <strong>Ambiente de teste.</strong> O gateway real ainda não está conectado; use o botão de simulação abaixo para aprovar o pagamento.
+      </div>
+
+      {pay.method === "pix" && (
+        <>
+          <h1 className="text-[2.6rem] text-emerald md:text-5xl">Pague com Pix</h1>
+          {pay.status === "expirado" ? (
+            <div className="mt-8 rounded-2xl border border-line bg-paper-deep/60 p-6">
+              <p className="font-semibold">Este Pix expirou.</p>
+              <p className="mt-1 text-sm text-ink-soft">Nada foi cobrado. Gere um novo código para continuar.</p>
+              <button className="btn btn-primary mt-5" onClick={() => actions.renewPix(pay.id)}>Gerar novo Pix</button>
+            </div>
+          ) : (
+            <div className="mt-8 grid gap-8 sm:grid-cols-[auto_1fr] sm:items-start">
+              <div className="mx-auto rounded-2xl border border-line bg-white p-4">
+                <QRCodeSVG value={pay.pixCode ?? pay.externalId} size={208} fgColor="#0A2E25" marginSize={0} title="QR Code do Pix" />
+              </div>
+              <div>
+                <p className="tabular text-sm text-ink-soft">Valor</p>
+                <p className="tabular font-display text-[2.6rem] leading-none text-emerald">{brl(pay.amountCents)}</p>
+                <p className="tabular mt-4 text-sm" aria-live="off">
+                  Expira em <strong className="text-emerald">{mm}:{ss}</strong>
+                </p>
+                <label htmlFor="copia" className="label mt-5">Pix copia e cola</label>
+                <textarea id="copia" readOnly rows={3} className="field resize-none text-xs" value={pay.pixCode} onFocus={(e) => e.currentTarget.select()} />
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm mt-3 text-emerald"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(pay.pixCode ?? "");
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2500);
+                    } catch {}
+                  }}
+                >
+                  <Copy size={16} aria-hidden /> {copied ? "Código copiado" : "Copiar código"}
+                </button>
+                <p className="mt-5 text-sm text-ink-soft" role="status">Aguardando o pagamento… a tela atualiza sozinha.</p>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {pay.method === "cartao" && (
+        <>
+          <h1 className="text-[2.6rem] text-emerald md:text-5xl">Pagamento com cartão</h1>
+          <p className="mt-4 text-ink-soft">
+            Você será levada(o) ao ambiente seguro do gateway para informar o cartão. Total: <strong className="tabular">{brl(pay.amountCents)}</strong> em {pay.installments}x.
+          </p>
+        </>
+      )}
+
+      {pay.method === "pix_direto" && (
+        <>
+          <h1 className="text-[2.6rem] text-emerald md:text-5xl">Pix direto na chave</h1>
+          <div className="mt-6 rounded-2xl border border-line bg-paper-deep/60 p-6">
+            <p className="text-sm text-ink-soft">Chave Pix do Instituto</p>
+            <p className="mt-1 break-all font-semibold">{db.settings.pixKey}</p>
+            <p className="tabular mt-4 text-sm text-ink-soft">Valor</p>
+            <p className="tabular font-display text-4xl text-emerald">{brl(pay.amountCents)}</p>
+          </div>
+          <p className="mt-5 text-sm text-ink-soft" role="status">
+            Estamos aguardando a confirmação da equipe. Assim que o recebimento for conferido, seus encontros são liberados e você recebe um e-mail.
+          </p>
+        </>
+      )}
+
+      <div className="mt-10 border-t border-line pt-6">
+        <p className="mb-3 text-xs font-semibold text-ink-soft">Somente para teste</p>
+        <button className="btn btn-gold btn-sm" onClick={() => actions.approvePayment(pay.id, "simulação (sandbox)")}>
+          Simular pagamento aprovado
+        </button>
+        {pay.method === "pix_direto" && (
+          <p className="mt-3 text-xs text-ink-soft">No uso real, quem aprova é o admin, em “Aprovações”.</p>
+        )}
+      </div>
+    </section>
+  );
+}

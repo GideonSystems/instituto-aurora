@@ -1,0 +1,215 @@
+export type Role = "cliente" | "terapeuta" | "admin";
+export type IconKey = "wind" | "sprout" | "messages" | "anchor" | "link" | "flower";
+
+export interface Track {
+  id: string;
+  slug: string;
+  name: string;
+  summary: string;
+  format: "individual" | "casal";
+  accent: string;
+}
+
+export interface SessionTemplate {
+  no: number;
+  theme: string;
+  goal: string;
+  task: string;
+  material: string;
+}
+
+export interface Program {
+  id: string;
+  slug: string;
+  trackId: string;
+  name: string;
+  tagline: string;
+  format: "individual" | "casal";
+  audience: string;
+  objectives: string[];
+  promise: string;
+  priceCents: number;
+  maxInstallments: number;
+  sessionMinutes: number;
+  active: boolean;
+  order: number;
+  icon: IconKey;
+  sessions: SessionTemplate[];
+  /** Texto provisório, ainda a ser revisado com a equipe do Instituto. */
+  draft?: boolean;
+}
+
+export interface Therapist {
+  id: string;
+  name: string;
+  short: string;
+  email: string;
+  bio: string;
+  focus: string[];
+  /** 1 = segunda … 5 = sexta */
+  weekdays: number[];
+  startHour: number;
+  endHour: number;
+  programIds: string[] | "all";
+}
+
+export interface Settings {
+  startHour: number;
+  endHour: number;
+  approvalFromHour: number;
+  lateSlotNeedsApproval: boolean;
+  minAdvanceHours: number;
+  rescheduleDeadlineHours: number;
+  lateRescheduleNeedsApproval: boolean;
+  pixExpiryMinutes: number;
+  passFee: boolean;
+  pixFeePct: number;
+  cardFeeBasePct: number;
+  cardFeePerInstallmentPct: number;
+  pixDirectEnabled: boolean;
+  pixDirectNeedsApproval: boolean;
+  pixKey: string;
+  consentVersion: string;
+}
+
+export type EnrollmentStatus = "aguardando_pagamento" | "ativa" | "concluida" | "cancelada";
+
+export interface Enrollment {
+  id: string;
+  programId: string;
+  therapistId: string;
+  clientName: string;
+  clientEmail: string;
+  phone: string;
+  cpfMasked: string;
+  partner?: { name: string; email: string; status: "convidado" | "ativo" };
+  status: EnrollmentStatus;
+  creditsTotal: number;
+  creditAdjust: number;
+  priceCents: number;
+  paymentId: string;
+  consentVersion: string;
+  consentAt: string;
+  createdAt: string;
+}
+
+export type AppointmentStatus =
+  | "aguardando_aprovacao"
+  | "confirmado"
+  | "realizado"
+  | "falta"
+  | "remarcado"
+  | "cancelado";
+
+export interface Appointment {
+  id: string;
+  enrollmentId: string;
+  therapistId: string;
+  sessionNo: number;
+  /** Horário local de Brasília, "YYYY-MM-DDTHH:mm" */
+  start: string;
+  status: AppointmentStatus;
+  meetUrl: string;
+  needsApproval: boolean;
+  createdAt: string;
+}
+
+export type PaymentMethod = "pix" | "cartao" | "pix_direto";
+export type PaymentStatus = "pendente" | "aprovado" | "expirado" | "estornado" | "aguardando_confirmacao";
+
+export interface Payment {
+  id: string;
+  enrollmentId: string;
+  gateway: string;
+  method: PaymentMethod;
+  amountCents: number;
+  feeCents: number;
+  installments: number;
+  status: PaymentStatus;
+  externalId: string;
+  pixCode?: string;
+  createdAt: string;
+  expiresAt?: string;
+}
+
+export interface Checkin {
+  id: string;
+  enrollmentId: string;
+  authorEmail: string;
+  sessionNo: number;
+  mood: 1 | 2 | 3 | 4 | 5;
+  text: string;
+  taskAnswer: string;
+  risk: boolean;
+  createdAt: string;
+}
+
+export interface ClinicalNote {
+  id: string;
+  enrollmentId: string;
+  sessionNo: number;
+  text: string;
+  createdAt: string;
+}
+
+export interface RiskAlert {
+  id: string;
+  enrollmentId: string;
+  checkinId: string;
+  createdAt: string;
+  handled: boolean;
+}
+
+export type ApprovalKind = "horario_noturno" | "pix_direto" | "remarcacao_fora_prazo";
+export interface Approval {
+  id: string;
+  kind: ApprovalKind;
+  refId: string;
+  /** Para remarcação: o novo horário solicitado. */
+  payload?: string;
+  enrollmentId: string;
+  createdAt: string;
+  status: "pendente" | "aprovado" | "recusado";
+}
+
+export interface Mail {
+  id: string;
+  to: string;
+  subject: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  at: string;
+  actor: string;
+  action: string;
+  detail: string;
+}
+
+export interface Session {
+  email: string;
+  role: Role;
+  name: string;
+  therapistId?: string;
+}
+
+export interface DB {
+  tracks: Track[];
+  programs: Program[];
+  therapists: Therapist[];
+  settings: Settings;
+  holidays: string[];
+  enrollments: Enrollment[];
+  appointments: Appointment[];
+  payments: Payment[];
+  checkins: Checkin[];
+  notes: ClinicalNote[];
+  alerts: RiskAlert[];
+  approvals: Approval[];
+  outbox: Mail[];
+  audit: AuditEntry[];
+  session: Session | null;
+  seeded: boolean;
+}
