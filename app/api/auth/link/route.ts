@@ -17,6 +17,12 @@ export async function POST() {
 
   await db.from("profiles").upsert({ id: user.id, email }, { onConflict: "id", ignoreDuplicates: true });
 
+  // Admins vêm de uma lista só do servidor (ADMIN_EMAILS). O e-mail já foi comprovado pelo código de login.
+  const admins = (process.env.ADMIN_EMAILS ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+  if (admins.includes(email)) {
+    await db.from("profiles").update({ role: "admin" }).eq("id", user.id);
+  }
+
   const { data: th } = await db.from("therapists").select("id, short, profile_id").ilike("email", email).maybeSingle();
   if (th && !th.profile_id) {
     await db.from("therapists").update({ profile_id: user.id }).eq("id", th.id);
