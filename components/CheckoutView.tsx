@@ -2,13 +2,18 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { CheckCircle2, Copy, CreditCard, Landmark, QrCode, ShieldCheck, TriangleAlert } from "lucide-react";
-import { actions, useDB, useReady } from "@/lib/store";
-import { brl, fmtCpf, fmtPhone, maskCpf, validCpf, validEmail } from "@/lib/format";
+import { useDB, useReady } from "@/lib/store";
+import { brl, fmtCpf, fmtPhone, validCpf, validEmail } from "@/lib/format";
 import { feeFor } from "@/lib/payments";
 import type { PaymentMethod } from "@/lib/types";
+
+interface Charge {
+  paymentId: string; method: "pix" | "cartao"; amountCents: number; installments: number;
+  pixCode: string | null; expiresAt: string | null; invoiceUrl: string | null; programName: string; email: string;
+}
 
 export function CheckoutView({ slug }: { slug: string }) {
   const db = useDB();
@@ -25,7 +30,9 @@ export function CheckoutView({ slug }: { slug: string }) {
   const [installments, setInstallments] = useState(1);
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [paymentId, setPaymentId] = useState<string | null>(null);
+  const [charge, setCharge] = useState<Charge | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [apiError, setApiError] = useState("");
 
   const therapists = useMemo(
     () => (program ? db.therapists.filter((t) => t.programIds === "all" || t.programIds.includes(program.id)) : []),
@@ -46,19 +53,19 @@ export function CheckoutView({ slug }: { slug: string }) {
     );
   }
 
-  if (paymentId) return <PaymentStep paymentId={paymentId} onDone={() => router.push("/jornada")} />;
+  if (charge) return <PaymentStep charge={charge} onDone={() => router.push("/entrar")} onRetry={() => setCharge(null)} />;
 
   const fee = feeFor(method, program.priceCents, installments, db.settings);
   const total = program.priceCents + fee;
   const parcel = Math.ceil(total / installments);
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     const er: Record<string, string> = {};
     if (name.trim().split(/\s+/).length < 2) er.name = "Informe nome e sobrenome.";
     if (!validEmail(email)) er.email = "Digite um e-mail válido, por exemplo nome@email.com.";
     if (phone.replace(/\D/g, "").length < 10) er.phone = "Digite o WhatsApp com DDD.";
-    if (method === "pix" && !validCpf(cpf)) er.cpf = "O CPF é necessário para gerar o Pix. Confira os 11 dígitos.";
+    if (!validCpf(cpf)) er.cpf = "O CPF é necessário para o pagamento. Confira os 11 dígitos.";
     if (!chosenTherapist) er.therapist = "Escolha com quem você quer fazer o programa.";
     if (!consent) er.consent = "Para continuar, aceite o termo de consentimento.";
     setErrors(er);
@@ -66,24 +73,32 @@ export function CheckoutView({ slug }: { slug: string }) {
       requestAnimationFrame(() => document.getElementById("erros")?.focus());
       return;
     }
-    const { paymentId: pid } = actions.createCheckout({
-      program: program!,
-      therapistId: chosenTherapist,
-      name: name.trim(),
-      email,
-      phone,
-      cpfMasked: maskCpf(cpf),
-      method,
-      installments: method === "cartao" ? installments : 1,
-    });
-    window.scrollTo({ top: 0 });
-    setPaymentId(pid);
+    setBusy(true);
+    setApiError("");
+    try {
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          programSlug: program!.slug, therapistId: chosenTherapist, name: name.trim(), email, phone, cpf,
+          method, installments: method === "cartao" ? installments : 1, consent,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Não foi possível iniciar o pagamento.");
+      window.scrollTo({ top: 0 });
+      setCharge(data as Charge);
+    } catch (err) {
+      setApiError(err instanceof Error ? err.message : "Não foi possível iniciar o pagamento.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   const methods: { id: PaymentMethod; label: string; desc: string; icon: React.ReactNode; show: boolean }[] = [
     { id: "pix", label: "Pix automático", desc: "QR Code e copia e cola. Liberação imediata.", icon: <QrCode size={22} aria-hidden />, show: true },
     { id: "cartao", label: "Cartão de crédito", desc: `Em até ${program.maxInstallments}x, em ambiente seguro.`, icon: <CreditCard size={22} aria-hidden />, show: true },
-    { id: "pix_direto", label: "Pix direto na chave", desc: "Sem taxa. A equipe confirma o recebimento.", icon: <Landmark size={22} aria-hidden />, show: db.settings.pixDirectEnabled },
+    { id: "pix_direto", label: "Pix direto na chave", desc: "Sem taxa. A equipe confirma o recebimento.", icon: <Landmark size={22} aria-hidden />, show: false },
   ];
 
   return (
@@ -124,11 +139,11 @@ export function CheckoutView({ slug }: { slug: string }) {
               <input id="phone" type="tel" inputMode="tel" className="field" autoComplete="tel" value={phone} onChange={(e) => setPhone(fmtPhone(e.target.value))} placeholder="(11) 90000-0000" aria-invalid={!!errors.phone} />
             </div>
           </div>
-          {method === "pix" && (
+          {(
             <div className="sm:max-w-xs">
               <label htmlFor="cpf" className="label">CPF</label>
               <input id="cpf" inputMode="numeric" className="field tabular" value={cpf} onChange={(e) => setCpf(fmtCpf(e.target.value))} placeholder="000.000.000-00" aria-invalid={!!errors.cpf} />
-              <p className="hint">Usado só para gerar o Pix. Não fica visível para ninguém.</p>
+              <p className="hint">Exigido pelo gateway para emitir a cobrança. Guardamos apenas os dígitos finais.</p>
             </div>
           )}
         </fieldset>
@@ -195,8 +210,9 @@ export function CheckoutView({ slug }: { slug: string }) {
           </label>
         </div>
 
-        <button type="submit" className="btn btn-primary w-full text-base sm:w-auto sm:min-w-72">
-          {method === "pix" ? "Gerar Pix" : method === "cartao" ? "Ir para o pagamento seguro" : "Ver dados para o Pix direto"}
+        {apiError && <p role="alert" className="text-sm text-danger">{apiError}</p>}
+        <button type="submit" disabled={busy} className="btn btn-primary w-full text-base sm:w-auto sm:min-w-72">
+          {busy ? "Aguarde…" : method === "pix" ? "Gerar Pix" : "Ir para o pagamento seguro"}
         </button>
       </form>
 
@@ -225,82 +241,78 @@ export function CheckoutView({ slug }: { slug: string }) {
   );
 }
 
-function PaymentStep({ paymentId, onDone }: { paymentId: string; onDone: () => void }) {
-  const db = useDB();
-  const pay = db.payments.find((p) => p.id === paymentId);
-  const en = pay && db.enrollments.find((e) => e.id === pay.enrollmentId);
-  const prog = en && db.programs.find((p) => p.id === en.programId);
+function PaymentStep({ charge, onDone, onRetry }: { charge: Charge; onDone: () => void; onRetry: () => void }) {
+  const [status, setStatus] = useState("pendente");
   const [left, setLeft] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const poll = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/payments/${charge.paymentId}`, { cache: "no-store" });
+      if (r.ok) setStatus((await r.json()).status);
+    } catch {}
+  }, [charge.paymentId]);
+
+  // O webhook do gateway é quem aprova; aqui só consultamos o status.
   useEffect(() => {
-    if (!pay?.expiresAt || pay.status !== "pendente") return;
-    const tick = () => {
-      const s = Math.max(0, Math.round((new Date(pay.expiresAt!).getTime() - Date.now()) / 1000));
-      setLeft(s);
-      if (s === 0) actions.expirePayment(pay.id);
-    };
+    if (status !== "pendente") return;
+    const t = setInterval(poll, 8000);
+    return () => clearInterval(t);
+  }, [status, poll]);
+
+  useEffect(() => {
+    if (!charge.expiresAt || status !== "pendente") return;
+    const tick = () => setLeft(Math.max(0, Math.round((new Date(charge.expiresAt!).getTime() - Date.now()) / 1000)));
     tick();
     const t = setInterval(tick, 1000);
     return () => clearInterval(t);
-  }, [pay?.expiresAt, pay?.status, pay?.id]);
+  }, [charge.expiresAt, status]);
 
-  // Quando o pagamento é aprovado (webhook), a pessoa já entra na jornada.
-  useEffect(() => {
-    if (pay?.status === "aprovado" && en) actions.loginByEmail(en.clientEmail);
-  }, [pay?.status, en]);
-
-  if (!pay || !en || !prog) return null;
   const mm = left === null ? "--" : String(Math.floor(left / 60)).padStart(2, "0");
   const ss = left === null ? "--" : String(left % 60).padStart(2, "0");
+  const expired = status === "expirado" || (charge.method === "pix" && left === 0);
 
-  if (pay.status === "aprovado") {
+  if (status === "aprovado") {
     return (
       <section className="mx-auto max-w-xl px-5 py-20 text-center">
         <CheckCircle2 size={56} className="mx-auto text-ok" strokeWidth={1.3} aria-hidden />
         <h1 className="mt-6 text-5xl text-emerald">Pagamento confirmado</h1>
         <p className="mt-4 text-ink-soft">
-          Bem-vinda(o) ao {prog.name}. Seus {en.creditsTotal} encontros já estão liberados e enviamos um e-mail de boas-vindas para {en.clientEmail}.
+          Bem-vinda(o) ao {charge.programName}. Seus encontros já estão liberados. Entre com o e-mail {charge.email} para agendar.
         </p>
-        <button onClick={onDone} className="btn btn-primary mt-8">Agendar meus encontros</button>
+        <button onClick={onDone} className="btn btn-primary mt-8">Entrar e agendar</button>
       </section>
     );
   }
 
   return (
     <section className="mx-auto max-w-2xl px-5 py-12 md:py-16">
-      <div className="mb-6 rounded-xl border border-gold/60 bg-gold-pale px-4 py-3 text-sm text-gold-deep">
-        <strong>Ambiente de teste.</strong> O gateway real ainda não está conectado; use o botão de simulação abaixo para aprovar o pagamento.
-      </div>
-
-      {pay.method === "pix" && (
+      {charge.method === "pix" && (
         <>
           <h1 className="text-[2.6rem] text-emerald md:text-5xl">Pague com Pix</h1>
-          {pay.status === "expirado" ? (
+          {expired ? (
             <div className="mt-8 rounded-2xl border border-line bg-paper-deep/60 p-6">
               <p className="font-semibold">Este Pix expirou.</p>
-              <p className="mt-1 text-sm text-ink-soft">Nada foi cobrado. Gere um novo código para continuar.</p>
-              <button className="btn btn-primary mt-5" onClick={() => actions.renewPix(pay.id)}>Gerar novo Pix</button>
+              <p className="mt-1 text-sm text-ink-soft">Nada foi cobrado. Volte e gere um novo código.</p>
+              <button className="btn btn-primary mt-5" onClick={onRetry}>Gerar novo Pix</button>
             </div>
           ) : (
             <div className="mt-8 grid gap-8 sm:grid-cols-[auto_1fr] sm:items-start">
               <div className="mx-auto rounded-2xl border border-line bg-white p-4">
-                <QRCodeSVG value={pay.pixCode ?? pay.externalId} size={208} fgColor="#0A2E25" marginSize={0} title="QR Code do Pix" />
+                <QRCodeSVG value={charge.pixCode ?? ""} size={208} fgColor="#0A2E25" marginSize={0} title="QR Code do Pix" />
               </div>
               <div>
                 <p className="tabular text-sm text-ink-soft">Valor</p>
-                <p className="tabular font-display text-[2.6rem] leading-none text-emerald">{brl(pay.amountCents)}</p>
-                <p className="tabular mt-4 text-sm" aria-live="off">
-                  Expira em <strong className="text-emerald">{mm}:{ss}</strong>
-                </p>
+                <p className="tabular font-display text-[2.6rem] leading-none text-emerald">{brl(charge.amountCents)}</p>
+                <p className="tabular mt-4 text-sm">Expira em <strong className="text-emerald">{mm}:{ss}</strong></p>
                 <label htmlFor="copia" className="label mt-5">Pix copia e cola</label>
-                <textarea id="copia" readOnly rows={3} className="field resize-none text-xs" value={pay.pixCode} onFocus={(e) => e.currentTarget.select()} />
+                <textarea id="copia" readOnly rows={3} className="field resize-none text-xs" value={charge.pixCode ?? ""} onFocus={(e) => e.currentTarget.select()} />
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm mt-3 text-emerald"
                   onClick={async () => {
                     try {
-                      await navigator.clipboard.writeText(pay.pixCode ?? "");
+                      await navigator.clipboard.writeText(charge.pixCode ?? "");
                       setCopied(true);
                       setTimeout(() => setCopied(false), 2500);
                     } catch {}
@@ -315,39 +327,20 @@ function PaymentStep({ paymentId, onDone }: { paymentId: string; onDone: () => v
         </>
       )}
 
-      {pay.method === "cartao" && (
+      {charge.method === "cartao" && (
         <>
           <h1 className="text-[2.6rem] text-emerald md:text-5xl">Pagamento com cartão</h1>
           <p className="mt-4 text-ink-soft">
-            Você será levada(o) ao ambiente seguro do gateway para informar o cartão. Total: <strong className="tabular">{brl(pay.amountCents)}</strong> em {pay.installments}x.
+            Você informa o cartão no ambiente seguro do gateway. Total: <strong className="tabular">{brl(charge.amountCents)}</strong> em {charge.installments}x.
           </p>
+          {charge.invoiceUrl && (
+            <a href={charge.invoiceUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary mt-6">
+              <CreditCard size={18} aria-hidden /> Abrir pagamento seguro
+            </a>
+          )}
+          <p className="mt-6 text-sm text-ink-soft" role="status">Depois de pagar, volte a esta tela: ela confirma sozinha.</p>
         </>
       )}
-
-      {pay.method === "pix_direto" && (
-        <>
-          <h1 className="text-[2.6rem] text-emerald md:text-5xl">Pix direto na chave</h1>
-          <div className="mt-6 rounded-2xl border border-line bg-paper-deep/60 p-6">
-            <p className="text-sm text-ink-soft">Chave Pix do Instituto</p>
-            <p className="mt-1 break-all font-semibold">{db.settings.pixKey}</p>
-            <p className="tabular mt-4 text-sm text-ink-soft">Valor</p>
-            <p className="tabular font-display text-4xl text-emerald">{brl(pay.amountCents)}</p>
-          </div>
-          <p className="mt-5 text-sm text-ink-soft" role="status">
-            Estamos aguardando a confirmação da equipe. Assim que o recebimento for conferido, seus encontros são liberados e você recebe um e-mail.
-          </p>
-        </>
-      )}
-
-      <div className="mt-10 border-t border-line pt-6">
-        <p className="mb-3 text-xs font-semibold text-ink-soft">Somente para teste</p>
-        <button className="btn btn-gold btn-sm" onClick={() => actions.approvePayment(pay.id, "simulação (sandbox)")}>
-          Simular pagamento aprovado
-        </button>
-        {pay.method === "pix_direto" && (
-          <p className="mt-3 text-xs text-ink-soft">No uso real, quem aprova é o admin, em “Aprovações”.</p>
-        )}
-      </div>
     </section>
   );
 }

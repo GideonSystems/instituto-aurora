@@ -1,0 +1,111 @@
+import { NextResponse } from "next/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { AsaasError, createCharge, findOrCreateCustomer, getPixQr } from "@/lib/asaas";
+import { feeFor } from "@/lib/payments";
+import { settings as defaults } from "@/lib/seed";
+import { maskCpf, validCpf, validEmail } from "@/lib/format";
+import type { Settings } from "@/lib/types";
+
+// Limite simples por IP (best effort em ambiente serverless).
+const hits = new Map<string, number[]>();
+function limited(ip: string) {
+  const now = Date.now();
+  const list = (hits.get(ip) ?? []).filter((t) => now - t < 10 * 60_000);
+  list.push(now);
+  hits.set(ip, list);
+  return list.length > 10;
+}
+
+const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
+
+export async function POST(req: Request) {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "?";
+  if (limited(ip)) return bad("Muitas tentativas. Aguarde alguns minutos.", 429);
+
+  const b = (await req.json().catch(() => null)) as {
+    programSlug?: string; therapistId?: string; name?: string; email?: string; phone?: string;
+    cpf?: string; method?: string; installments?: number; consent?: boolean;
+  } | null;
+  if (!b) return bad("Requisição inválida.");
+
+  const name = (b.name ?? "").trim();
+  const email = (b.email ?? "").trim().toLowerCase();
+  if (name.split(/\s+/).length < 2) return bad("Informe nome e sobrenome.");
+  if (!validEmail(email)) return bad("E-mail inválido.");
+  if (!validCpf(b.cpf ?? "")) return bad("CPF inválido.");
+  if ((b.phone ?? "").replace(/\D/g, "").length < 10) return bad("WhatsApp inválido.");
+  if (b.consent !== true) return bad("É preciso aceitar o termo de consentimento.");
+  if (b.method !== "pix" && b.method !== "cartao") return bad("Forma de pagamento indisponível.");
+  const method = b.method;
+
+  const db = supabaseAdmin();
+
+  // O preço vem do banco, nunca do navegador.
+  const { data: prog } = await db
+    .from("programs").select("id, name, price_cents, max_installments, active").eq("slug", b.programSlug ?? "").maybeSingle();
+  if (!prog || !prog.active) return bad("Programa não encontrado.", 404);
+  const { data: th } = await db.from("therapists").select("id").ilike("short", b.therapistId ?? "").eq("active", true).maybeSingle();
+  if (!th) return bad("Escolha uma psicanalista.");
+  const { count } = await db.from("program_sessions_template").select("id", { count: "exact", head: true }).eq("program_id", prog.id);
+
+  const { data: rows } = await db.from("settings").select("key, value");
+  const settings = { ...defaults } as Record<string, unknown>;
+  (rows ?? []).forEach((r) => (settings[r.key] = r.value));
+  const s = settings as unknown as Settings;
+
+  const installments = method === "cartao" ? Math.min(Math.max(1, Math.floor(b.installments ?? 1)), prog.max_installments) : 1;
+  const fee = feeFor(method, prog.price_cents, installments, s);
+  const amount = prog.price_cents + fee;
+
+  const { data: enr, error: e1 } = await db
+    .from("enrollments")
+    .insert({
+      program_id: prog.id, therapist_id: th.id, client_name: name, client_email: email, phone: b.phone,
+      cpf_masked: maskCpf(b.cpf!), status: "aguardando_pagamento", credits_total: count || 8,
+      price_cents: prog.price_cents, consent_version: s.consentVersion, consent_at: new Date().toISOString(),
+    })
+    .select("id").single();
+  if (e1 || !enr) return bad("Não foi possível iniciar a matrícula. Tente de novo.", 500);
+
+  const { data: pay, error: e2 } = await db
+    .from("payments")
+    .insert({ enrollment_id: enr.id, gateway: "asaas", method, amount_cents: amount, fee_cents: fee, installments, status: "pendente" })
+    .select("id").single();
+  if (e2 || !pay) {
+    await db.from("enrollments").delete().eq("id", enr.id);
+    return bad("Não foi possível iniciar o pagamento. Tente de novo.", 500);
+  }
+
+  try {
+    const customer = await findOrCreateCustomer({ name, email, cpf: b.cpf!, phone: b.phone! });
+    const charge = await createCharge({
+      customer,
+      method: method === "pix" ? "PIX" : "CREDIT_CARD",
+      totalValue: amount / 100,
+      installments,
+      description: `Instituto Aurora — ${prog.name}`,
+      externalReference: pay.id,
+    });
+
+    let pixCode: string | null = null;
+    let expiresAt: string | null = null;
+    if (method === "pix") {
+      const qr = await getPixQr(charge.id);
+      pixCode = qr.payload;
+      expiresAt = new Date(Date.now() + s.pixExpiryMinutes * 60_000).toISOString();
+    }
+    await db.from("payments")
+      .update({ external_id: charge.id, pix_code: pixCode, expires_at: expiresAt, invoice_url: charge.invoiceUrl ?? null })
+      .eq("id", pay.id);
+
+    return NextResponse.json({
+      paymentId: pay.id, method, amountCents: amount, installments, pixCode, expiresAt,
+      invoiceUrl: method === "cartao" ? (charge.invoiceUrl ?? null) : null, programName: prog.name, email,
+    });
+  } catch (err) {
+    await db.from("payments").update({ status: "expirado" }).eq("id", pay.id);
+    await db.from("enrollments").update({ status: "cancelada" }).eq("id", enr.id);
+    console.error("asaas checkout", err instanceof AsaasError ? `${err.status} ${err.message}` : err);
+    return bad("O gateway de pagamento não respondeu. Nada foi cobrado; tente de novo em instantes.", 502);
+  }
+}
