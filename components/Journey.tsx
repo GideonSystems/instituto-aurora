@@ -7,6 +7,7 @@ import { actions, apptsOf, creditsOf, enrollmentsFor, useDB, useReady } from "@/
 import { fmtShort, hoursUntil, withinFreeChange } from "@/lib/agenda";
 import { validEmail } from "@/lib/format";
 import { Scheduler } from "./Scheduler";
+import { Questions } from "./Questions";
 import type { Appointment, Enrollment } from "@/lib/types";
 
 function useNow(ms = 30_000) {
@@ -69,6 +70,7 @@ function EnrollmentJourney({ enr, all, onPick }: { enr: Enrollment; all: Enrollm
   const appts = apptsOf(db, enr.id);
   const [sched, setSched] = useState<{ reschedule?: string } | null>(null);
   const [cancelId, setCancelId] = useState<string | null>(null);
+  const [cancelErr, setCancelErr] = useState("");
 
   const activeOf = (no: number): Appointment | undefined =>
     appts.filter((a) => a.sessionNo === no && !["cancelado", "remarcado"].includes(a.status)).sort((a, b) => b.start.localeCompare(a.start))[0];
@@ -151,6 +153,8 @@ function EnrollmentJourney({ enr, all, onPick }: { enr: Enrollment; all: Enrollm
                   <p className="mt-4 rounded-xl bg-paper px-4 py-3 text-sm text-gold-deep">
                     Aguardando a confirmação da equipe (horário a partir das {db.settings.approvalFromHour}h). Você recebe o link do Meet por e-mail assim que for confirmado.
                   </p>
+                ) : !next.meetUrl ? (
+                  <p className="mt-4 rounded-xl bg-paper px-4 py-3 text-sm text-ink-soft">O link do Meet será enviado pela sua psicanalista antes do encontro.</p>
                 ) : meetOpen(next) ? (
                   <a href={next.meetUrl} target="_blank" rel="noreferrer" className="btn btn-primary mt-5">
                     <Video size={18} aria-hidden /> Entrar no Meet
@@ -225,8 +229,9 @@ function EnrollmentJourney({ enr, all, onPick }: { enr: Enrollment; all: Enrollm
                         {free ? (
                           <>
                             <p>Cancelar este encontro devolve 1 crédito para a sua jornada.</p>
+                            {cancelErr && <p role="alert" className="mt-2 text-danger">{cancelErr}</p>}
                             <div className="mt-3 flex gap-2">
-                              <button className="btn btn-sm bg-danger text-paper" onClick={() => { actions.cancelAppointment(a.id, enr.clientName); setCancelId(null); }}>Cancelar encontro</button>
+                              <button className="btn btn-sm bg-danger text-paper" onClick={async () => { const r = await actions.cancelAppointment(a.id, enr.clientName); if (r.ok) setCancelId(null); else setCancelErr(r.error ?? "Não foi possível cancelar."); }}>Cancelar encontro</button>
                               <button className="btn btn-ghost btn-sm" onClick={() => setCancelId(null)}>Manter</button>
                             </div>
                           </>
@@ -250,6 +255,7 @@ function EnrollmentJourney({ enr, all, onPick }: { enr: Enrollment; all: Enrollm
 
         <div className="space-y-8">
           {nextSession && <WeeklyTask enr={enr} sessionNo={nextSession.no} />}
+          <Questions enrollmentId={enr.id} memberEmail={db.session!.email} as="cliente" therapistName={therapist.name} />
           {program.format === "casal" && <Partner enr={enr} />}
           <Materials program={program} />
           <section className="rounded-2xl border border-line p-5 text-sm text-ink-soft">
@@ -278,13 +284,14 @@ function WeeklyTask({ enr, sessionNo }: { enr: Enrollment; sessionNo: number }) 
   const [err, setErr] = useState("");
   const moods = ["Muito difícil", "Difícil", "Mais ou menos", "Bem", "Muito bem"];
 
-  function send(e: React.FormEvent) {
+  async function send(e: React.FormEvent) {
     e.preventDefault();
     if (!mood) return setErr("Escolha como foi a sua semana.");
     setErr("");
-    const r = actions.saveCheckin({ enrollmentId: enr.id, authorEmail: email, sessionNo, mood, text, taskAnswer: answer });
+    const r = await actions.saveCheckin({ enrollmentId: enr.id, authorEmail: email, sessionNo, mood, text, taskAnswer: answer });
+    if (!r.ok) return setErr(r.error ?? "Não foi possível enviar.");
     setSaved(true);
-    setRisk(r.risk);
+    setRisk(!!r.risk);
     setText("");
     setAnswer("");
     setMood(0);
@@ -384,10 +391,11 @@ function Partner({ enr }: { enr: Enrollment }) {
       <form
         className="mt-4 space-y-3"
         noValidate
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           if (!name.trim() || !validEmail(email)) return setErr("Informe o nome e um e-mail válido.");
-          actions.invitePartner(enr.id, name.trim(), email);
+          const r = await actions.invitePartner(enr.id, name.trim(), email);
+          setErr(r.ok ? "" : (r.error ?? "Não foi possível enviar o convite."));
         }}
       >
         <div>

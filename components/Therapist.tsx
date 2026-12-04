@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Siren, Sparkles } from "lucide-react";
 import { Gate } from "./Gate";
+import { Questions } from "./Questions";
 import { actions, apptsOf, useDB, useReady } from "@/lib/store";
 import { fmtShort } from "@/lib/agenda";
 import type { DB, Enrollment } from "@/lib/types";
@@ -39,8 +40,8 @@ export function TherapistPanel() {
                 <div className="flex gap-3">
                   <Siren size={22} className="mt-0.5 shrink-0 text-danger" aria-hidden />
                   <div>
-                    <p className="font-semibold text-danger">Sinal de risco no check-in de {en.clientName}</p>
-                    <p className="mt-1 text-sm">“{chk?.text || chk?.taskAnswer}”</p>
+                    <p className="font-semibold text-danger">Sinal de risco {a.messageId ? "em mensagem" : "no check-in"} de {en.clientName}</p>
+                    <p className="mt-1 text-sm">“{a.messageId ? db.messages.find((m) => m.id === a.messageId)?.body : chk?.text || chk?.taskAnswer}”</p>
                     <p className="mt-1 text-xs text-ink-soft">A pessoa viu a tela de apoio com o CVV 188. Entre em contato.</p>
                   </div>
                 </div>
@@ -157,6 +158,9 @@ function Patient({ en, db, author }: { en: Enrollment; db: DB; author: string })
           ))}
         </ul>
       </section>
+
+      <Questions enrollmentId={en.id} memberEmail={en.clientEmail} as="terapeuta" />
+      {en.partner && en.partner.status === "ativo" && <Questions enrollmentId={en.id} memberEmail={en.partner.email} as="terapeuta" />}
 
       <section>
         <h3 className="text-2xl text-emerald">Notas clínicas (privadas)</h3>

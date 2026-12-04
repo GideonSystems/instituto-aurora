@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Download, Plus, RotateCcw } from "lucide-react";
 import { Gate } from "./Gate";
 import { iconKeys } from "./ProgramIcon";
@@ -8,6 +8,7 @@ import { actions, apptsOf, creditsOf, useDB, useReady } from "@/lib/store";
 import { brl, uid } from "@/lib/format";
 import { fmtShort, parseLocal } from "@/lib/agenda";
 import type { Approval, Program, Settings, Therapist } from "@/lib/types";
+import { supabaseBrowser } from "@/lib/supabase/browser";
 
 const TABS = ["Visão geral", "Aprovações", "Matrículas", "Pagamentos", "Programas", "Equipe e agenda", "Configurações", "Registros"] as const;
 type Tab = (typeof TABS)[number];
@@ -463,6 +464,20 @@ function Team() {
 
 function TherapistRow({ t }: { t: Therapist }) {
   const [v, setV] = useState(t);
+  const [meet, setMeet] = useState("");
+  const [meetOk, setMeetOk] = useState("");
+  const real = useDB().session?.real;
+  useEffect(() => {
+    if (!real) return;
+    supabaseBrowser().from("therapist_private").select("meet_url, therapists!inner(email)").eq("therapists.email", t.email).maybeSingle()
+      .then(({ data }: { data: { meet_url: string | null } | null }) => setMeet(data?.meet_url ?? ""));
+  }, [real, t.email]);
+  async function saveMeet() {
+    const sb = supabaseBrowser();
+    const { data: row } = await sb.from("therapists").select("id").eq("email", t.email).single();
+    const { error } = await sb.from("therapist_private").upsert({ therapist_id: row!.id, meet_url: meet.trim() || null }, { onConflict: "therapist_id" });
+    setMeetOk(error ? error.message : "Link salvo.");
+  }
   const [saved, setSaved] = useState(false);
   const [err, setErr] = useState("");
   return (
@@ -492,6 +507,16 @@ function TherapistRow({ t }: { t: Therapist }) {
           <input id={`e-${t.id}`} type="number" min={6} max={22} className="field tabular w-28" value={v.endHour} onChange={(e) => { setSaved(false); setV({ ...v, endHour: Number(e.target.value) }); }} />
         </div>
       </div>
+      {real && (
+        <div className="mt-4">
+          <label className="label" htmlFor={`m-${t.id}`}>Link fixo do Google Meet dos encontros</label>
+          <div className="flex flex-wrap gap-2">
+            <input id={`m-${t.id}`} className="field flex-1" placeholder="https://meet.google.com/abc-defg-hij" value={meet} onChange={(e) => { setMeet(e.target.value); setMeetOk(""); }} />
+            <button className="btn btn-ghost btn-sm text-emerald" onClick={saveMeet}>Salvar link</button>
+          </div>
+          <p className="hint">{meetOk || "Enviado ao cliente em cada encontro confirmado. Sem link, a psicanalista envia manualmente."}</p>
+        </div>
+      )}
       <div className="mt-4 flex items-center gap-3">
         <button className="btn btn-primary btn-sm" onClick={async () => { const r = await actions.saveTherapist(v); setErr(r.ok ? "" : r.error); setSaved(r.ok); }}>Salvar</button>
         {saved && <span role="status" className="text-sm text-ok">Salvo.</span>}

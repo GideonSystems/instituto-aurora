@@ -320,6 +320,7 @@ export const baseDB: DB = {
   checkins: [],
   notes: [],
   alerts: [],
+  messages: [],
   approvals: [],
   outbox: [],
   audit: [],

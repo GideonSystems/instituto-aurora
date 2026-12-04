@@ -35,6 +35,8 @@ export function Scheduler({
   const [picked, setPicked] = useState<string[]>([]);
   const [dayIdx, setDayIdx] = useState(0);
   const [done, setDone] = useState<null | "ok" | "aprovacao">(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
 
   const days = useMemo(() => {
     const start = startOfDay(now);
@@ -80,14 +82,20 @@ export function Scheduler({
     });
   }
 
-  function confirm() {
+  async function confirm() {
     const actor = db.session?.name ?? enrollment.clientName;
-    if (rescheduleId) {
-      setDone(actions.rescheduleAppointment(rescheduleId, picked[0], actor));
-    } else {
-      actions.scheduleMany(enrollment.id, picked, actor);
-      setDone("ok");
+    setBusy(true);
+    setErr("");
+    const r = rescheduleId
+      ? await actions.rescheduleAppointment(rescheduleId, picked[0], actor)
+      : await actions.scheduleMany(enrollment.id, picked, actor);
+    setBusy(false);
+    if (!r.ok) {
+      setErr(r.error ?? "Não foi possível confirmar.");
+      setPicked([]);
+      return;
     }
+    setDone(r.result === "aprovacao" ? "aprovacao" : "ok");
   }
 
   const sortedPicks = [...picked].sort();
@@ -213,8 +221,9 @@ export function Scheduler({
                   ))}
                 </ul>
               )}
-              <button className="btn btn-primary w-full" disabled={picked.length === 0} onClick={confirm}>
-                {rescheduleId ? (outsideDeadline ? "Pedir remarcação" : "Confirmar remarcação") : `Confirmar ${picked.length || ""} encontro${picked.length === 1 ? "" : "s"}`}
+              {err && <p role="alert" className="mb-3 rounded-xl bg-[#fbeeee] px-4 py-3 text-sm text-danger">{err}</p>}
+              <button className="btn btn-primary w-full" disabled={picked.length === 0 || busy} onClick={confirm}>
+                {busy ? "Confirmando…" : rescheduleId ? (outsideDeadline ? "Pedir remarcação" : "Confirmar remarcação") : `Confirmar ${picked.length || ""} encontro${picked.length === 1 ? "" : "s"}`}
               </button>
             </div>
           </>

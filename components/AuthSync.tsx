@@ -25,6 +25,7 @@ export function AuthSync() {
       if (!res.ok || cancelled) return;
       const p = (await res.json()) as { email: string; name: string; role: Role; therapistId?: string };
       actions.setSession({ email: p.email, name: p.name, role: p.role, therapistId: p.therapistId, real: true });
+      await actions.refresh();
     }
 
     sb.auth.getSession().then(({ data }: { data: { session: unknown } }) => apply(!!data.session));
@@ -36,6 +37,15 @@ export function AuthSync() {
       sub.subscription.unsubscribe();
     };
   }, []);
+
+  // Dados reais (jornada, agenda, mensagens): recarrega a cada 20s enquanto a aba está aberta.
+  useEffect(() => {
+    if (!real) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") void actions.refresh();
+    }, 20_000);
+    return () => clearInterval(t);
+  }, [real]);
 
   // Catálogo: do banco, de novo quando o login muda (o admin enxerga também os programas ocultos).
   useEffect(() => {

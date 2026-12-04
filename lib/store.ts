@@ -30,6 +30,7 @@ let loaded = false;
 const listeners = new Set<() => void>();
 
 function persist() {
+  if (state.session?.real) return; // dados reais ficam só em memória, nunca no localStorage
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
   } catch {
@@ -111,6 +112,21 @@ const mail = (d: DB, to: string, subject: string, body: string) =>
 export const fmtWhen = (iso: string) =>
   parseLocal(iso).toLocaleString("pt-BR", { weekday: "long", day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit" });
 
+/** Chama a API do servidor e, se deu certo, recarrega os dados reais. */
+async function remote(url: string, body: unknown): Promise<{ ok: boolean; error?: string; [k: string]: unknown }> {
+  try {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, error: data.error ?? "Algo deu errado. Tente de novo." };
+    await actions.refresh();
+    return { ok: true, ...data };
+  } catch {
+    return { ok: false, error: "Sem conexão. Verifique a internet e tente de novo." };
+  }
+}
+const isReal = () => state.session?.real === true;
+export type ActResult = { ok: boolean; error?: string; result?: "ok" | "aprovacao"; risk?: boolean };
+
 /* ——————————————————— Sessão (login simulado) ——————————————————— */
 export const actions = {
   loginByEmail(email: string): Role | null {
@@ -140,6 +156,14 @@ export const actions = {
     return null;
   },
   logout() {
+    if (state.session?.real) {
+      // Sai da conta real: descarta os dados dela da memória e volta à demonstração local.
+      const keep = { tracks: state.tracks, programs: state.programs, therapists: state.therapists, holidays: state.holidays, settings: state.settings };
+      state = { ...demoData({ ...baseDB, ...keep }, new Date()), session: null };
+      persist();
+      emit();
+      return;
+    }
     mutate((d) => (d.session = null));
   },
   currentSession(): Session | null {
@@ -158,6 +182,21 @@ export const actions = {
       d.holidays = c.holidays;
       d.settings = { ...d.settings, ...c.settings };
     });
+  },
+  /** Dados reais da pessoa logada (vindos do servidor, já filtrados pelo papel dela). */
+  setServerData(data: Partial<DB>) {
+    mutate((d) => {
+      Object.assign(d, data);
+    });
+  },
+  async refresh() {
+    if (!state.session?.real) return;
+    try {
+      const r = await fetch("/api/me", { cache: "no-store" });
+      if (r.ok) actions.setServerData(await r.json());
+    } catch {
+      /* sem rede: mantém o que já está na tela */
+    }
   },
   resetDemo() {
     loaded = true;
@@ -285,7 +324,8 @@ export const actions = {
   },
 
   /* ——————————————————— Agenda ——————————————————— */
-  scheduleMany(enrollmentId: string, starts: string[], actor: string) {
+  async scheduleMany(enrollmentId: string, starts: string[], actor: string): Promise<ActResult> {
+    if (isReal()) return remote("/api/agenda", { op: "schedule", enrollmentId, starts }) as Promise<ActResult>;
     mutate((d) => {
       const en = d.enrollments.find((e) => e.id === enrollmentId);
       if (!en) return;
@@ -322,10 +362,12 @@ export const actions = {
       });
       audit(d, actor, "agendamento", `${sorted.length} encontro(s) · ${en.id}`);
     });
+    return { ok: true, result: "ok" };
   },
 
   /** Cancela dentro do prazo e devolve o crédito. */
-  cancelAppointment(id: string, actor: string) {
+  async cancelAppointment(id: string, actor: string): Promise<ActResult> {
+    if (isReal()) return remote("/api/agenda", { op: "cancel", id }) as Promise<ActResult>;
     mutate((d) => {
       const a = d.appointments.find((x) => x.id === id);
       if (!a) return;
@@ -333,12 +375,14 @@ export const actions = {
       d.approvals.filter((p) => p.refId === id && p.status === "pendente").forEach((p) => (p.status = "recusado"));
       audit(d, actor, "cancelamento", `Encontro ${a.sessionNo} · crédito devolvido`);
     });
+    return { ok: true };
   },
 
-  rescheduleAppointment(id: string, newStart: string, actor: string): "ok" | "aprovacao" {
+  async rescheduleAppointment(id: string, newStart: string, actor: string): Promise<ActResult> {
+    if (isReal()) return remote("/api/agenda", { op: "reschedule", id, start: newStart }) as Promise<ActResult>;
     load();
     const a = state.appointments.find((x) => x.id === id);
-    if (!a) return "ok";
+    if (!a) return { ok: true, result: "ok" };
     const free = withinFreeChange(a.start, new Date(), state.settings);
     let result: "ok" | "aprovacao" = "ok";
     mutate((d) => {
@@ -359,20 +403,23 @@ export const actions = {
       applyReschedule(d, old, newStart);
       audit(d, actor, "remarcacao", `Encontro ${old.sessionNo} → ${newStart}`);
     });
-    return result;
+    return { ok: true, result };
   },
 
-  setAppointmentStatus(id: string, status: Appointment["status"], actor: string) {
+  async setAppointmentStatus(id: string, status: Appointment["status"], actor: string): Promise<ActResult> {
+    if (isReal()) return remote("/api/agenda", { op: "status", id, status }) as Promise<ActResult>;
     mutate((d) => {
       const a = d.appointments.find((x) => x.id === id);
       if (!a) return;
       a.status = status;
       audit(d, actor, "status_encontro", `${a.sessionNo} → ${status}`);
     });
+    return { ok: true };
   },
 
   /* ——————————————————— Aprovações ——————————————————— */
-  resolveApproval(id: string, ok: boolean, actor: string) {
+  async resolveApproval(id: string, ok: boolean, actor: string): Promise<ActResult> {
+    if (isReal()) return remote("/api/journey", { op: "approval", id, ok }) as Promise<ActResult>;
     mutate((d) => {
       const ap = d.approvals.find((x) => x.id === id);
       if (!ap || ap.status !== "pendente") return;
@@ -411,10 +458,12 @@ export const actions = {
       }
       audit(d, actor, ok ? "aprovacao" : "recusa", `${ap.kind} · ${ap.refId}`);
     });
+    return { ok: true };
   },
 
   /* ——————————————————— Jornada ——————————————————— */
-  invitePartner(enrollmentId: string, name: string, email: string) {
+  async invitePartner(enrollmentId: string, name: string, email: string): Promise<ActResult> {
+    if (isReal()) return remote("/api/journey", { op: "invite", enrollmentId, name, email }) as Promise<ActResult>;
     mutate((d) => {
       const en = d.enrollments.find((e) => e.id === enrollmentId);
       if (!en) return;
@@ -426,28 +475,47 @@ export const actions = {
         `Entre com este e-mail para acompanhar os encontros e receber o link do Meet.`,
       );
     });
+    return { ok: true };
   },
-  saveCheckin(input: Omit<Checkin, "id" | "risk" | "createdAt">): { risk: boolean } {
+  async saveCheckin(input: Omit<Checkin, "id" | "risk" | "createdAt">): Promise<ActResult> {
+    if (isReal()) return remote("/api/journey", { op: "checkin", ...input }) as Promise<ActResult>;
     const risk = hasRisk(`${input.text} ${input.taskAnswer}`);
     mutate((d) => {
       const c: Checkin = { ...input, id: uid("chk"), risk, createdAt: now() };
       d.checkins.unshift(c);
       if (risk) d.alerts.unshift({ id: uid("alt"), enrollmentId: input.enrollmentId, checkinId: c.id, createdAt: now(), handled: false });
     });
-    return { risk };
+    return { ok: true, risk };
+  },
+  /** Canal de dúvidas. `memberEmail` é obrigatório só para a psicanalista (quem recebe a resposta). */
+  async sendMessage(enrollmentId: string, body: string, memberEmail?: string): Promise<ActResult> {
+    if (isReal()) return remote("/api/messages", { enrollmentId, body, memberEmail }) as Promise<ActResult>;
+    mutate((d) => {
+      const s = d.session;
+      const me = s?.email ?? "";
+      d.messages.push({
+        id: uid("msg"), enrollmentId, memberEmail: memberEmail ?? me,
+        authorRole: s?.role === "terapeuta" ? "terapeuta" : "cliente", body, createdAt: now(),
+      });
+    });
+    return { ok: true };
   },
 
   /* ——————————————————— Terapeuta ——————————————————— */
-  addNote(enrollmentId: string, sessionNo: number, text: string) {
+  async addNote(enrollmentId: string, sessionNo: number, text: string): Promise<ActResult> {
+    if (isReal()) return remote("/api/journey", { op: "note", enrollmentId, sessionNo, text }) as Promise<ActResult>;
     mutate((d) => {
       d.notes.unshift({ id: uid("note"), enrollmentId, sessionNo, text, createdAt: now() });
     });
+    return { ok: true };
   },
-  handleAlert(id: string) {
+  async handleAlert(id: string): Promise<ActResult> {
+    if (isReal()) return remote("/api/journey", { op: "alert", id }) as Promise<ActResult>;
     mutate((d) => {
       const a = d.alerts.find((x) => x.id === id);
       if (a) a.handled = true;
     });
+    return { ok: true };
   },
 
   /* ——————————————————— Admin ——————————————————— */

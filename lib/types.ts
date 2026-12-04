@@ -157,6 +157,8 @@ export interface RiskAlert {
   id: string;
   enrollmentId: string;
   checkinId: string;
+  /** Alerta vindo de uma mensagem do canal de dúvidas. */
+  messageId?: string;
   createdAt: string;
   handled: boolean;
 }
@@ -171,6 +173,16 @@ export interface Approval {
   enrollmentId: string;
   createdAt: string;
   status: "pendente" | "aprovado" | "recusado";
+}
+
+export interface Message {
+  id: string;
+  enrollmentId: string;
+  /** E-mail de quem é a conversa (cliente ou parceiro). */
+  memberEmail: string;
+  authorRole: "cliente" | "terapeuta";
+  body: string;
+  createdAt: string;
 }
 
 export interface Mail {
@@ -210,6 +222,7 @@ export interface DB {
   checkins: Checkin[];
   notes: ClinicalNote[];
   alerts: RiskAlert[];
+  messages: Message[];
   approvals: Approval[];
   outbox: Mail[];
   audit: AuditEntry[];
