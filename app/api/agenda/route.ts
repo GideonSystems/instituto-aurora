@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- linhas do Supabase sem tipos gerados; validadas campo a campo */
 import { NextResponse } from "next/server";
+import { sendMail } from "@/lib/server/mail";
 import { enrollmentAccess, getCtx, loadSettings, type Ctx } from "@/lib/server/ctx";
 import { creditsAvailable, daySlots, isBookable, parseLocal, startOfDay, withinFreeChange } from "@/lib/agenda";
 import type { Appointment, Settings, Therapist } from "@/lib/types";
@@ -50,7 +51,7 @@ function slotFor(iso: string, c: Awaited<ReturnType<typeof context>>, ignoreId?:
 const isLate = (iso: string, s: Settings) => s.lateSlotNeedsApproval && Number(iso.slice(11, 13)) >= s.approvalFromHour;
 
 async function mail(ctx: Ctx, to: string, subject: string, body: string) {
-  await ctx.db.from("email_log").insert({ to_email: to, subject, body });
+  await sendMail(ctx.db, to, subject, body);
 }
 const audit = (ctx: Ctx, action: string, detail: string) => ctx.db.from("audit_log").insert({ actor: ctx.name, action, detail });
 

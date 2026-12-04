@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { sendMail } from "@/lib/server/mail";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 /**
@@ -46,11 +47,7 @@ export async function POST(req: Request) {
     const { data: enr } = await db.from("enrollments").update({ status: "ativa" }).eq("id", pay.enrollment_id).select("client_email, program_id, credits_total").single();
     if (enr) {
       const { data: prog } = await db.from("programs").select("name").eq("id", enr.program_id).single();
-      await db.from("email_log").insert({
-        to_email: enr.client_email,
-        subject: `Bem-vinda(o) ao ${prog?.name ?? "Instituto Aurora"}`,
-        body: `Seu pagamento foi confirmado e seus ${enr.credits_total} encontros estão liberados. Entre com este e-mail para agendar.`,
-      });
+      await sendMail(db, enr.client_email, `Bem-vinda(o) ao ${prog?.name ?? "Instituto Aurora"}`, `Seu pagamento foi confirmado e seus ${enr.credits_total} encontros estão liberados. Entre com este e-mail para agendar.`);
     }
     await db.from("audit_log").insert({ actor: "asaas (webhook)", action: "pagamento_aprovado", detail: `${evt.payment.id} · ${pay.enrollment_id}` });
   } else if (refunded && pay.status !== "estornado") {

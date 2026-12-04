@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- linhas do Supabase sem tipos gerados; validadas campo a campo */
 import { NextResponse } from "next/server";
+import { sendMail } from "@/lib/server/mail";
 import { encryptNote, enrollmentAccess, getCtx } from "@/lib/server/ctx";
 import { hasRisk, validEmail } from "@/lib/format";
 
@@ -38,7 +39,7 @@ export async function POST(req: Request) {
     if (!name || !validEmail(email)) return bad("Informe o nome e um e-mail válido.");
     const { data: prof } = await db.from("profiles").select("id").ilike("email", email).maybeSingle();
     await db.from("enrollments").update({ partner_name: name, partner_email: email, partner_status: prof ? "ativo" : "convidado", partner_id: prof?.id ?? null }).eq("id", acc.e.id);
-    await db.from("email_log").insert({ to_email: email, subject: `${acc.e.client_name} convidou você para a jornada`, body: "Entre com este e-mail em institutoaurora para acompanhar os encontros e receber o link do Meet." });
+    await sendMail(db, email, `${acc.e.client_name} convidou você para a jornada`, "Entre com este e-mail na plataforma para acompanhar os encontros e receber o link do Meet.");
     await audit("convite_parceiro", `${acc.e.id}`);
     return NextResponse.json({ ok: true });
   }
@@ -69,7 +70,7 @@ export async function POST(req: Request) {
     if (!ap || ap.status !== "pendente") return bad("Pedido já decidido.", 409);
     const ok = b.ok === true;
     const { data: enr } = await db.from("enrollments").select("client_email, partner_email").eq("id", ap.enrollment_id).single();
-    const mail = (subject: string, body: string) => db.from("email_log").insert({ to_email: enr!.client_email, subject, body });
+    const mail = (subject: string, body: string) => sendMail(db, enr!.client_email, subject, body);
     const when = (iso: string) => new Date(iso.replace(" ", "T")).toLocaleString("pt-BR", { weekday: "long", day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 
     if (ap.kind === "horario_noturno") {

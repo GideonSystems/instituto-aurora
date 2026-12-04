@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sendMail } from "@/lib/server/mail";
 import { enrollmentAccess, getCtx } from "@/lib/server/ctx";
 import { hasRisk } from "@/lib/format";
 
@@ -36,10 +37,10 @@ export async function POST(req: Request) {
   // Aviso por e-mail ao outro lado (fica no registro até o envio real de e-mails ser ligado).
   if (role === "cliente") {
     const { data: t } = await db.from("therapists").select("email").eq("id", e.therapist_id).single();
-    if (t) await db.from("email_log").insert({ to_email: t.email, subject: `Nova dúvida de ${ctx.name}`, body: "Há uma nova mensagem no canal de dúvidas da plataforma." });
+    if (t) await sendMail(db, t.email, `Nova dúvida de ${ctx.name}`, "Há uma nova mensagem no canal de dúvidas da plataforma.");
   } else {
     const { data: p } = await db.from("profiles").select("email").eq("id", memberId).single();
-    if (p) await db.from("email_log").insert({ to_email: p.email, subject: "Sua psicanalista respondeu", body: "Entre na sua jornada para ler a resposta." });
+    if (p) await sendMail(db, p.email, "Sua psicanalista respondeu", "Entre na sua jornada para ler a resposta.");
   }
   return NextResponse.json({ ok: true, risk });
 }

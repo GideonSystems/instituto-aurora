@@ -1,1 +1,1 @@
-{ "regions": ["gru1"] }
+{ "regions": ["gru1"], "crons": [{ "path": "/api/cron/reminders", "schedule": "0 11 * * *" }] }
