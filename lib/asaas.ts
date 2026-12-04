@@ -10,11 +10,24 @@ export class AsaasError extends Error {
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const key = process.env.ASAAS_API_KEY;
   if (!key) throw new AsaasError(500, "ASAAS_API_KEY ausente");
-  const res = await fetch(BASE + path, {
-    ...init,
-    headers: { "Content-Type": "application/json", "User-Agent": "instituto-aurora", access_token: key, ...(init?.headers ?? {}) },
-    cache: "no-store",
-  });
+  const isGet = !init?.method || init.method === "GET";
+  let res: Response | undefined;
+  // Timeout de 10s; só repete leituras (GET). Criar cobrança nunca é repetido, para não cobrar em duplicidade.
+  for (let attempt = 0; attempt < (isGet ? 3 : 1); attempt++) {
+    try {
+      res = await fetch(BASE + path, {
+        ...init,
+        headers: { "Content-Type": "application/json", "User-Agent": "instituto-aurora", access_token: key, ...(init?.headers ?? {}) },
+        cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (res.status < 500) break;
+    } catch {
+      if (attempt === (isGet ? 2 : 0)) throw new AsaasError(504, "O gateway não respondeu a tempo");
+    }
+    await new Promise((r) => setTimeout(r, 400 * 2 ** attempt));
+  }
+  if (!res) throw new AsaasError(504, "O gateway não respondeu a tempo");
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new AsaasError(res.status, body?.errors?.[0]?.description ?? `Asaas ${res.status}`);
   return body as T;

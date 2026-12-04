@@ -239,3 +239,16 @@ details[open] .chev {
   scrollbar-width: thin;
   scrollbar-color: var(--color-line) transparent;
 }
+
+/* CTA principal: pulso discreto de brilho dourado */
+.cta-pulse {
+  box-shadow: 0 0 0 0 rgb(212 175 55 / 0.55);
+  animation: cta-glow 2.8s ease-out infinite;
+}
+@keyframes cta-glow {
+  0% { box-shadow: 0 0 0 0 rgb(212 175 55 / 0.5); }
+  70%, 100% { box-shadow: 0 0 0 16px rgb(212 175 55 / 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cta-pulse { animation: none; }
+}

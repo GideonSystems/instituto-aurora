@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Mark } from "./Logo";
+import { CookieLink } from "./CookieLink";
 
 export function SiteFooter() {
   return (
@@ -17,6 +18,10 @@ export function SiteFooter() {
           <Link href="/#como-funciona" className="hover:text-gold">Como funciona</Link>
           <Link href="/#psicanalistas" className="hover:text-gold">Psicanalistas</Link>
           <Link href="/entrar" className="hover:text-gold">Área do cliente</Link>
+          <Link href="/privacidade" className="hover:text-gold">Política de Privacidade</Link>
+          <Link href="/termos" className="hover:text-gold">Termos de Uso</Link>
+          <Link href="/cookies" className="hover:text-gold">Política de Cookies</Link>
+          <CookieLink />
         </nav>
         <div className="text-sm leading-relaxed">
           <p>Atendimento on-line por videochamada, de segunda a sexta, das 10h às 21h.</p>

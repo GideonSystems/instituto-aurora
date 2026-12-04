@@ -64,6 +64,7 @@ export interface Settings {
   pixExpiryMinutes: number;
   passFee: boolean;
   pixFeePct: number;
+  pixDiscountPct: number;
   cardFeeBasePct: number;
   cardFeePerInstallmentPct: number;
   pixDirectEnabled: boolean;

@@ -7,6 +7,8 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { RegisterSW } from "@/components/RegisterSW";
 import { AuthSync } from "@/components/AuthSync";
+import { CookieConsent } from "@/components/CookieConsent";
+import { MotionRoot } from "@/components/motion";
 
 const display = Cormorant_Garamond({
   variable: "--font-cormorant",
@@ -56,9 +58,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           <SiteHeader />
         </Suspense>
-        <main id="conteudo" className="flex-1">
-          {children}
-        </main>
+        <MotionRoot>
+          <main id="conteudo" className="flex-1">
+            {children}
+          </main>
+          <CookieConsent />
+        </MotionRoot>
         <SiteFooter />
         <RegisterSW />
         <AuthSync />

@@ -35,11 +35,25 @@ export const mockGateway: PaymentGateway = {
 
 /** Taxa repassada ao cliente (quando ativado nas configurações). Retorna centavos. */
 export function feeFor(method: PaymentMethod, baseCents: number, installments: number, s: Settings) {
+  // Pix automático: desconto sobre o preço de tabela (valor negativo), no lugar de qualquer taxa.
+  if (method === "pix") return -Math.round((baseCents * (s.pixDiscountPct ?? 0)) / 100);
   if (!s.passFee || method === "pix_direto") return 0;
-  const pct = method === "pix" ? s.pixFeePct : s.cardFeeBasePct + Math.max(0, installments - 1) * s.cardFeePerInstallmentPct;
+  const pct = s.cardFeeBasePct + Math.max(0, installments - 1) * s.cardFeePerInstallmentPct;
   // Gross-up para que o Instituto receba o valor cheio depois da taxa.
   const gross = baseCents / (1 - pct / 100);
   return Math.round(gross - baseCents);
 }
 
 export const gateway: PaymentGateway = mockGateway;
+
+/** Preços para exibição: Pix com desconto e a parcela mais longa do cartão. */
+export function priceSummary(priceCents: number, maxInstallments: number, s: Settings) {
+  const pixCents = priceCents + feeFor("pix", priceCents, 1, s);
+  const cardTotal = priceCents + feeFor("cartao", priceCents, maxInstallments, s);
+  return {
+    pixCents,
+    discountPct: s.pixDiscountPct ?? 0,
+    installments: maxInstallments,
+    parcelCents: Math.ceil(cardTotal / maxInstallments),
+  };
+}

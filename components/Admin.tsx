@@ -538,6 +538,7 @@ function SettingsForm() {
         <h2 className="text-3xl text-emerald">Pagamentos</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           {num("pixExpiryMinutes", "Validade do Pix (min)")}
+          {num("pixDiscountPct", "Desconto no Pix (%)", "Aplicado ao preço de tabela no Pix automático.", 1)}
           {num("pixFeePct", "Taxa do Pix (%)", undefined, 0.01)}
           {num("cardFeeBasePct", "Taxa do cartão à vista (%)", undefined, 0.01)}
           {num("cardFeePerInstallmentPct", "Acréscimo por parcela (%)", "Valores simulados até conectar o gateway.", 0.01)}

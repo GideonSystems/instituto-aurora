@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { QRCodeSVG } from "qrcode.react";
+import dynamic from "next/dynamic";
 import { CheckCircle2, Copy, CreditCard, Landmark, QrCode, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useDB, useReady } from "@/lib/store";
 import { brl, fmtCpf, fmtPhone, validCpf, validEmail } from "@/lib/format";
@@ -14,6 +14,11 @@ interface Charge {
   paymentId: string; method: "pix" | "cartao"; amountCents: number; installments: number;
   pixCode: string | null; expiresAt: string | null; invoiceUrl: string | null; programName: string; email: string;
 }
+
+const QRCodeSVG = dynamic(() => import("qrcode.react").then((m) => m.QRCodeSVG), {
+  ssr: false,
+  loading: () => <div className="h-[208px] w-[208px] animate-pulse rounded-lg bg-line/70" aria-hidden />,
+});
 
 export function CheckoutView({ slug }: { slug: string }) {
   const db = useDB();
@@ -96,8 +101,8 @@ export function CheckoutView({ slug }: { slug: string }) {
   }
 
   const methods: { id: PaymentMethod; label: string; desc: string; icon: React.ReactNode; show: boolean }[] = [
-    { id: "pix", label: "Pix automático", desc: "QR Code e copia e cola. Liberação imediata.", icon: <QrCode size={22} aria-hidden />, show: true },
-    { id: "cartao", label: "Cartão de crédito", desc: `Em até ${program.maxInstallments}x, em ambiente seguro.`, icon: <CreditCard size={22} aria-hidden />, show: true },
+    { id: "pix", label: `Pix automático · ${db.settings.pixDiscountPct}% de desconto`, desc: "QR Code e copia e cola. Liberação imediata.", icon: <QrCode size={22} aria-hidden />, show: true },
+    { id: "cartao", label: "Cartão de crédito", desc: `Em até ${program.maxInstallments}x, em ambiente seguro. O valor das parcelas já inclui a taxa do cartão.`, icon: <CreditCard size={22} aria-hidden />, show: true },
     { id: "pix_direto", label: "Pix direto na chave", desc: "Sem taxa. A equipe confirma o recebimento.", icon: <Landmark size={22} aria-hidden />, show: false },
   ];
 
@@ -204,8 +209,8 @@ export function CheckoutView({ slug }: { slug: string }) {
           <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 ${errors.consent ? "border-danger" : "border-line"} bg-[#fffdf8]`}>
             <input type="checkbox" className="mt-1.5 h-5 w-5 accent-emerald" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span className="text-sm leading-relaxed text-ink-soft">
-              Li e aceito o termo de consentimento: autorizo o tratamento dos meus dados pessoais e de saúde pelo Instituto Aurora para a prestação do
-              atendimento (LGPD) e estou ciente do termo terapêutico do programa, com atendimento on-line. Versão {db.settings.consentVersion}.
+              Tenho 18 anos ou mais e li a <Link href="/privacidade" target="_blank" className="underline underline-offset-4">Política de Privacidade</Link> e os{" "}
+              <Link href="/termos" target="_blank" className="underline underline-offset-4">Termos de Uso</Link>. Consinto, de forma específica e destacada, com o tratamento dos meus dados pessoais, inclusive dados de saúde (sensíveis), pelo Instituto Aurora para a prestação do atendimento on-line (LGPD, art. 11). Posso revogar este consentimento a qualquer momento. Versão {db.settings.consentVersion}.
             </span>
           </label>
         </div>
@@ -224,6 +229,7 @@ export function CheckoutView({ slug }: { slug: string }) {
           <dl className="tabular mt-6 space-y-2 border-t border-paper/15 pt-5 text-sm">
             <div className="flex justify-between"><dt>Programa</dt><dd>{brl(program.priceCents)}</dd></div>
             {fee > 0 && <div className="flex justify-between text-paper/75"><dt>Taxa de processamento</dt><dd>{brl(fee)}</dd></div>}
+            {fee < 0 && <div className="flex justify-between font-semibold text-gold"><dt>Desconto Pix ({db.settings.pixDiscountPct}%)</dt><dd>− {brl(-fee)}</dd></div>}
             <div className="flex justify-between border-t border-paper/15 pt-3 text-lg font-semibold">
               <dt>Total</dt><dd>{brl(total)}</dd>
             </div>

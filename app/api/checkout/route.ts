@@ -41,14 +41,18 @@ export async function POST(req: Request) {
   const db = supabaseAdmin();
 
   // O preço vem do banco, nunca do navegador.
-  const { data: prog } = await db
-    .from("programs").select("id, name, price_cents, max_installments, active").eq("slug", b.programSlug ?? "").maybeSingle();
+  const [progRes, thRes, rowsRes] = await Promise.all([
+    db.from("programs").select("id, name, price_cents, max_installments, active").eq("slug", b.programSlug ?? "").maybeSingle(),
+    db.from("therapists").select("id").ilike("short", b.therapistId ?? "").eq("active", true).maybeSingle(),
+    db.from("settings").select("key, value"),
+  ]);
+  const prog = progRes.data;
+  const th = thRes.data;
+  const rows = rowsRes.data;
   if (!prog || !prog.active) return bad("Programa não encontrado.", 404);
-  const { data: th } = await db.from("therapists").select("id").ilike("short", b.therapistId ?? "").eq("active", true).maybeSingle();
   if (!th) return bad("Escolha uma psicanalista.");
   const { count } = await db.from("program_sessions_template").select("id", { count: "exact", head: true }).eq("program_id", prog.id);
 
-  const { data: rows } = await db.from("settings").select("key, value");
   const settings = { ...defaults } as Record<string, unknown>;
   (rows ?? []).forEach((r) => (settings[r.key] = r.value));
   const s = settings as unknown as Settings;

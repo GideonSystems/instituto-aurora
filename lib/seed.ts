@@ -274,6 +274,7 @@ export const settings: Settings = {
   pixExpiryMinutes: 30,
   passFee: true,
   pixFeePct: 0.99,
+  pixDiscountPct: 10,
   cardFeeBasePct: 3.99,
   cardFeePerInstallmentPct: 0.5,
   pixDirectEnabled: true,
@@ -303,7 +304,7 @@ export const holidays: string[] = [
 export const PUBLIC_SETTING_KEYS = new Set([
   "startHour", "endHour", "approvalFromHour", "lateSlotNeedsApproval", "minAdvanceHours",
   "rescheduleDeadlineHours", "lateRescheduleNeedsApproval", "pixExpiryMinutes", "passFee",
-  "pixFeePct", "cardFeeBasePct", "cardFeePerInstallmentPct", "pixDirectEnabled",
+  "pixFeePct", "pixDiscountPct", "cardFeeBasePct", "cardFeePerInstallmentPct", "pixDirectEnabled",
   "pixDirectNeedsApproval", "consentVersion",
 ]);
 

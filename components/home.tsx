@@ -3,19 +3,24 @@
 import Link from "next/link";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { useDB } from "@/lib/store";
-import { brl } from "@/lib/format";
+import { Price } from "./Price";
+import { Reveal } from "./motion";
+import { Skeleton } from "./Skeleton";
+import { useReady } from "@/lib/store";
 import { ProgramIcon } from "./ProgramIcon";
 
 export function Catalog() {
   const db = useDB();
+  const ready = useReady();
+  if (!ready) return <CatalogSkeleton />;
   return (
     <div className="space-y-4">
       {db.tracks.map((t, i) => {
         const progs = db.programs.filter((p) => p.trackId === t.id && p.active).sort((a, b) => a.order - b.order);
         if (!progs.length) return null;
         return (
+          <Reveal key={t.id}>
           <article
-            key={t.id}
             className="grid gap-8 rounded-[28px] border border-line bg-paper-deep/60 p-6 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-12 md:p-10"
             style={{ ["--accent" as string]: t.accent }}
           >
@@ -46,9 +51,8 @@ export function Catalog() {
                     <span className="min-w-0 flex-1">
                       <span className="block font-display text-[1.65rem] leading-none text-emerald">{p.name}</span>
                       <span className="mt-1.5 block text-sm text-ink-soft">{p.tagline}</span>
-                      <span className="tabular mt-2 block text-sm font-semibold text-ink">
-                        {brl(p.priceCents)}
-                        <span className="font-normal text-ink-soft"> à vista · até {p.maxInstallments}x no cartão</span>
+                      <span className="mt-3 block">
+                        <Price priceCents={p.priceCents} maxInstallments={p.maxInstallments} settings={db.settings} />
                       </span>
                     </span>
                     <ArrowRight
@@ -62,6 +66,7 @@ export function Catalog() {
             </ul>
             <span className="sr-only">Trilha {i + 1} de {db.tracks.length}</span>
           </article>
+          </Reveal>
         );
       })}
     </div>
@@ -135,6 +140,34 @@ export function Faq() {
           </summary>
           <p className="max-w-2xl pb-5 text-[0.95rem] text-ink-soft">{f.a}</p>
         </details>
+      ))}
+    </div>
+  );
+}
+
+function CatalogSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Carregando programas">
+      {[0, 1].map((i) => (
+        <div key={i} className="grid gap-8 rounded-[28px] border border-line bg-paper-deep/60 p-6 md:grid-cols-[5fr_7fr] md:p-10">
+          <div className="space-y-4">
+            <Skeleton className="h-1 w-14" />
+            <Skeleton className="h-10 w-3/4" />
+            <Skeleton className="h-16 w-full" />
+          </div>
+          <div className="space-y-5">
+            {[0, 1].map((j) => (
+              <div key={j} className="flex items-center gap-4">
+                <Skeleton className="h-14 w-14 rounded-full" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-6 w-1/2" />
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-10 w-2/3" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       ))}
     </div>
   );

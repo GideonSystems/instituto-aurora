@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowLeft, Check, Clock, Video } from "lucide-react";
 import { useDB, useReady } from "@/lib/store";
-import { brl } from "@/lib/format";
+import { Price } from "./Price";
 import { ProgramIcon } from "./ProgramIcon";
 
 export function ProgramView({ slug }: { slug: string }) {
@@ -101,10 +101,7 @@ export function ProgramView({ slug }: { slug: string }) {
         <aside className="md:sticky md:top-24 md:self-start">
           <div className="rounded-[28px] bg-emerald p-7 text-paper">
             <p className="text-sm text-paper/70">Investimento</p>
-            <p className="tabular mt-1 font-display text-[3.4rem] leading-none">{brl(p.priceCents)}</p>
-            <p className="mt-2 text-sm text-paper/75">
-              à vista no Pix, ou em até {p.maxInstallments}x no cartão. Taxas de processamento, se houver, aparecem antes de pagar.
-            </p>
+            <div className="mt-2"><Price priceCents={p.priceCents} maxInstallments={p.maxInstallments} settings={db.settings} tone="dark" /></div>
             <ul className="mt-6 space-y-3 text-sm">
               <li className="flex items-center gap-3">
                 <Video size={18} className="text-gold" aria-hidden />
