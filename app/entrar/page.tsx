@@ -79,6 +79,9 @@ export default function Entrar() {
             </div>
             {error && <p role="alert" className="text-sm text-danger">{error}</p>}
             <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Enviando…" : "Receber código"}</button>
+            <button type="button" className="w-full text-sm text-ink-soft underline underline-offset-4" onClick={() => validEmail(email) ? (setError(""), setStep("code")) : setError("Digite o e-mail para continuar.")}>
+              Já tenho um código
+            </button>
           </form>
         ) : (
           <form onSubmit={verify} noValidate className="space-y-4">
