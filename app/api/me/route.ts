@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- linhas do Supabase sem tipos gerados; validadas campo a campo */
+/* eslint-disable @typescript-eslint/no-explicit-any -- linhas do banco sem tipos gerados; validadas campo a campo */
 import { NextResponse } from "next/server";
 import { decryptNote, getCtx, toLocalIso } from "@/lib/server/ctx";
 

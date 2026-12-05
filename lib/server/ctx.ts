@@ -1,11 +1,11 @@
 import "server-only";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { supabaseServer } from "@/lib/supabase/server";
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { currentUser } from "@/lib/server/session";
+import { db as getDb } from "@/lib/server/db";
 import { settings as defaultSettings } from "@/lib/seed";
 import type { Settings } from "@/lib/types";
 
-export type Admin = ReturnType<typeof supabaseAdmin>;
+export type Admin = ReturnType<typeof getDb>;
 export interface Ctx {
   db: Admin;
   userId: string;
@@ -17,17 +17,17 @@ export interface Ctx {
 
 /** Quem está pedindo (pelo cookie de login). Todo acesso a dados passa por aqui e é filtrado no servidor. */
 export async function getCtx(): Promise<Ctx | null> {
-  const { data } = await (await supabaseServer()).auth.getUser();
-  const u = data.user;
-  if (!u?.email) return null;
-  const db = supabaseAdmin();
+  const u = await currentUser();
+  if (!u) return null;
+  const uid = u.uid;
+  const db = getDb();
   const [{ data: p }, { data: t }] = await Promise.all([
-    db.from("profiles").select("name, role").eq("id", u.id).maybeSingle(),
-    db.from("therapists").select("id").eq("profile_id", u.id).maybeSingle(),
+    db.from("profiles").select("name, role").eq("id", uid).maybeSingle(),
+    db.from("therapists").select("id").eq("profile_id", uid).maybeSingle(),
   ]);
   if (!p) return null;
   return {
-    db, userId: u.id, email: u.email.toLowerCase(), name: p.name || u.email.split("@")[0],
+    db, userId: uid, email: u.email.toLowerCase(), name: p.name || u.email.split("@")[0],
     role: p.role as Ctx["role"], therapistRowId: t?.id,
   };
 }

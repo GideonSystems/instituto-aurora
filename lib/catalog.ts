@@ -1,5 +1,4 @@
-import { supabaseBrowser } from "./supabase/browser";
-import { settings as defaultSettings, PUBLIC_SETTING_KEYS } from "./seed";
+import { settings as defaultSettings } from "./seed";
 import type { IconKey, Program, Settings, Therapist, Track } from "./types";
 
 /** No navegador, o id de trilha/programa é o slug (estável entre banco, URL e código). */
@@ -24,16 +23,11 @@ interface TherapistRow {
 }
 
 export async function fetchCatalog(): Promise<Catalog | null> {
-  const sb = supabaseBrowser();
-  const [tr, pr, tp, th, ho, st] = await Promise.all([
-    sb.from("tracks").select("*").order("sort"),
-    sb.from("programs").select("*").order("sort"),
-    sb.from("program_sessions_template").select("*").order("no"),
-    sb.from("therapists").select("*").order("name"),
-    sb.from("holidays").select("day").order("day"),
-    sb.from("settings").select("key, value"),
-  ]);
-  if (tr.error || pr.error || tp.error || th.error || ho.error || st.error || !pr.data?.length) return null;
+  const res = await fetch("/api/catalog", { cache: "no-store" }).catch(() => null);
+  if (!res?.ok) return null;
+  const j = await res.json();
+  const tr = { data: j.tr }, pr = { data: j.pr }, tp = { data: j.tp }, th = { data: j.th }, ho = { data: j.ho }, st = { data: j.st };
+  if (!pr.data?.length) return null;
 
   const trackRows = tr.data as TrackRow[];
   const progRows = pr.data as ProgramRow[];
@@ -92,64 +86,20 @@ export async function fetchCatalog(): Promise<Catalog | null> {
   return { tracks, programs, therapists, holidays: (ho.data as { day: string }[]).map((h) => h.day), settings: settings as unknown as Settings };
 }
 
-/* ——————— Escritas do admin (a RLS só deixa passar quem tem papel admin) ——————— */
+/* ——————— Escritas do admin (o servidor só aceita quem tem papel admin) ——————— */
 type Result = { ok: true } | { ok: false; error: string };
-const fail = (e: { message: string } | null): Result => (e ? { ok: false, error: e.message } : { ok: true });
-
-export async function writeProgram(p: Program): Promise<Result> {
-  const sb = supabaseBrowser();
-  const track = await sb.from("tracks").select("id").eq("slug", p.trackId).single();
-  if (track.error) return fail(track.error);
-  const up = await sb
-    .from("programs")
-    .upsert(
-      {
-        slug: p.slug,
-        track_id: track.data.id,
-        name: p.name,
-        tagline: p.tagline,
-        format: p.format,
-        audience: p.audience,
-        objectives: p.objectives,
-        promise: p.promise,
-        price_cents: p.priceCents,
-        max_installments: p.maxInstallments,
-        session_minutes: p.sessionMinutes,
-        active: p.active,
-        sort: p.order,
-        icon: p.icon,
-        draft: !!p.draft,
-      },
-      { onConflict: "slug" },
-    )
-    .select("id")
-    .single();
-  if (up.error) return fail(up.error);
-  const rows = p.sessions.map((s) => ({ program_id: up.data.id, no: s.no, theme: s.theme, goal: s.goal, task: s.task, material: s.material }));
-  const ss = await sb.from("program_sessions_template").upsert(rows, { onConflict: "program_id,no" });
-  return fail(ss.error);
+async function post(body: object): Promise<Result> {
+  const r = await fetch("/api/catalog", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  if (!r) return { ok: false, error: "Sem conexão." };
+  if (r.ok) return { ok: true };
+  return { ok: false, error: (await r.json().catch(() => ({}))).error ?? "Não foi possível salvar." };
 }
-
-export async function writeSettings(s: Settings): Promise<Result> {
-  const rows = Object.entries(s).map(([key, value]) => ({ key, value, is_public: PUBLIC_SETTING_KEYS.has(key) }));
-  const r = await supabaseBrowser().from("settings").upsert(rows, { onConflict: "key" });
-  return fail(r.error);
-}
-
-export async function writeTherapist(t: Therapist): Promise<Result> {
-  const r = await supabaseBrowser()
-    .from("therapists")
-    .update({ name: t.name, bio: t.bio, focus: t.focus, weekdays: t.weekdays, start_hour: t.startHour, end_hour: t.endHour })
-    .eq("email", t.email);
-  return fail(r.error);
-}
-
-export async function writeHolidays(list: string[]): Promise<Result> {
-  const sb = supabaseBrowser();
-  const del = list.length
-    ? await sb.from("holidays").delete().not("day", "in", `(${list.join(",")})`)
-    : await sb.from("holidays").delete().gte("day", "1900-01-01");
-  if (del.error) return fail(del.error);
-  if (!list.length) return { ok: true };
-  return fail((await sb.from("holidays").upsert(list.map((day) => ({ day })), { onConflict: "day" })).error);
+export const writeProgram = (program: Program) => post({ op: "program", program });
+export const writeSettings = (settings: Settings) => post({ op: "settings", settings });
+export const writeTherapist = (therapist: Therapist) => post({ op: "therapist", therapist });
+export const writeHolidays = (list: string[]) => post({ op: "holidays", list });
+export const writeMeet = (email: string, meet: string) => post({ op: "meet_set", email, meet });
+export async function readMeet(email: string): Promise<string> {
+  const r = await fetch("/api/catalog", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "meet_get", email }) }).catch(() => null);
+  return r?.ok ? ((await r.json()).meet as string) : "";
 }

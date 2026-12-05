@@ -9,7 +9,7 @@ import { actions, apptsOf, creditsOf, useDB, useReady } from "@/lib/store";
 import { brl, uid } from "@/lib/format";
 import { fmtShort, parseLocal } from "@/lib/agenda";
 import type { Approval, Program, Settings, Therapist } from "@/lib/types";
-import { supabaseBrowser } from "@/lib/supabase/browser";
+import { readMeet, writeMeet } from "@/lib/catalog";
 
 const TABS = ["Visão geral", "Aprovações", "Matrículas", "Pagamentos", "Programas", "Equipe e agenda", "Configurações", "Registros"] as const;
 type Tab = (typeof TABS)[number];
@@ -485,14 +485,11 @@ function TherapistRow({ t }: { t: Therapist }) {
   const real = useDB().session?.real;
   useEffect(() => {
     if (!real) return;
-    supabaseBrowser().from("therapist_private").select("meet_url, therapists!inner(email)").eq("therapists.email", t.email).maybeSingle()
-      .then(({ data }: { data: { meet_url: string | null } | null }) => setMeet(data?.meet_url ?? ""));
+    readMeet(t.email).then(setMeet);
   }, [real, t.email]);
   async function saveMeet() {
-    const sb = supabaseBrowser();
-    const { data: row } = await sb.from("therapists").select("id").eq("email", t.email).single();
-    const { error } = await sb.from("therapist_private").upsert({ therapist_id: row!.id, meet_url: meet.trim() || null }, { onConflict: "therapist_id" });
-    setMeetOk(error ? error.message : "Link salvo.");
+    const r = await writeMeet(t.email, meet);
+    setMeetOk(r.ok ? "Link salvo." : r.error);
   }
   const [saved, setSaved] = useState(false);
   const [err, setErr] = useState("");

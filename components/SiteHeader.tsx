@@ -7,7 +7,6 @@ import { LogOut, Menu, X } from "lucide-react";
 import { Wordmark } from "./Logo";
 import { NotificationBell } from "./NotificationBell";
 import { actions, useDB } from "@/lib/store";
-import { supabaseBrowser } from "@/lib/supabase/browser";
 
 const links = [
   { href: "/#programas", label: "Programas" },
@@ -54,7 +53,7 @@ export function SiteHeader() {
               </Link>
               <button
                 onClick={async () => {
-                  if (s.real) await supabaseBrowser().auth.signOut();
+                  if (s.real) await fetch("/api/auth/logout", { method: "POST" });
                   actions.logout();
                 }}
                 className="grid h-11 w-11 place-items-center rounded-full text-ink-soft hover:bg-paper-deep hover:text-emerald sm:w-auto sm:px-3 sm:text-sm sm:font-medium"

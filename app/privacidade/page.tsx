@@ -37,8 +37,7 @@ export default function Privacidade() {
       <p>Compartilhamos o mínimo necessário, apenas com operadores contratados para o serviço:</p>
       <ul className="list-disc space-y-2 pl-6">
         <li><strong>Asaas</strong> (processamento de pagamentos);</li>
-        <li><strong>Supabase</strong> (banco de dados e autenticação, região de São Paulo);</li>
-        <li><strong>Vercel</strong> (hospedagem do site);</li>
+        <li><strong>Hostinger</strong> (servidor, banco de dados e hospedagem do site);</li>
         <li><strong>Google</strong> (agenda e videochamada Google Meet), quando o encontro é confirmado;</li>
         <li>o(a) psicanalista que você escolheu, que acessa apenas os dados dos seus próprios atendimentos.</li>
       </ul>

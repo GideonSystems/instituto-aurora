@@ -1,0 +1,4 @@
+# Lembretes dos encontros de amanhã: todo dia às 8h (horário de Brasília). Troque SEU_CRON_SECRET pelo valor do .env.
+0 8 * * * curl -s -H "Authorization: Bearer SEU_CRON_SECRET" http://127.0.0.1:3000/api/cron/reminders >/dev/null
+# Backup do banco todo dia às 3h, mantendo 14 dias
+0 3 * * * /opt/aurora/deploy/backup.sh

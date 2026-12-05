@@ -173,7 +173,7 @@ export const actions = {
   setSession(sess: Session | null) {
     mutate((d) => (d.session = sess));
   },
-  /** Catálogo vindo do Supabase (fonte de verdade). Mantém o que é local: matrículas, agenda etc. */
+  /** Catálogo vindo do banco (fonte de verdade). Mantém o que é local: matrículas, agenda etc. */
   setCatalog(c: Catalog) {
     mutate((d) => {
       d.tracks = c.tracks;

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { db as getDb } from "@/lib/server/db";
 import { AsaasError, createCharge, findOrCreateCustomer, getPixQr } from "@/lib/asaas";
 import { feeFor } from "@/lib/payments";
 import { settings as defaults } from "@/lib/seed";
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
   if (b.method !== "pix" && b.method !== "cartao") return bad("Forma de pagamento indisponível.");
   const method = b.method;
 
-  const db = supabaseAdmin();
+  const db = getDb();
 
   // O preço vem do banco, nunca do navegador.
   const [progRes, thRes, rowsRes] = await Promise.all([

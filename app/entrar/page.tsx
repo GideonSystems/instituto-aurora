@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { Mark } from "@/components/Logo";
 import { actions } from "@/lib/store";
 import { validEmail } from "@/lib/format";
-import { supabaseBrowser } from "@/lib/supabase/browser";
 
 const demos = [
   { label: "Cliente (jornada em andamento)", email: "marina@exemplo.com" },
@@ -26,15 +25,12 @@ export default function Entrar() {
     if (!validEmail(email)) return setError("Digite um e-mail válido, por exemplo nome@email.com.");
     setError("");
     setBusy(true);
-    const { error: err } = await supabaseBrowser().auth.signInWithOtp({
-      email: email.trim().toLowerCase(),
-      options: { shouldCreateUser: true },
-    });
+    const res = await fetch("/api/auth/send", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: email.trim().toLowerCase() }) }).catch(() => null);
     setBusy(false);
-    if (err) {
+    if (!res?.ok) {
       setError(
-        err.status === 429
-          ? "Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente de novo."
+        res?.status === 429
+          ? "Aguarde alguns segundos antes de pedir outro código."
           : "Não conseguimos enviar o código agora. Confira o e-mail e tente de novo.",
       );
       return;
@@ -46,13 +42,9 @@ export default function Entrar() {
     e.preventDefault();
     setError("");
     setBusy(true);
-    const { error: err } = await supabaseBrowser().auth.verifyOtp({
-      email: email.trim().toLowerCase(),
-      token: code,
-      type: "email",
-    });
+    const res = await fetch("/api/auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: email.trim().toLowerCase(), code }) }).catch(() => null);
     setBusy(false);
-    if (err) return setError("Código incorreto ou vencido. Confira o e-mail ou peça um novo código.");
+    if (!res?.ok) return setError("Código incorreto ou vencido. Confira o e-mail ou peça um novo código.");
     // O AuthSync liga o login ao perfil e define o papel; vamos para a jornada e o cabeçalho leva ao painel certo.
     router.push("/jornada");
   }
@@ -101,7 +93,7 @@ export default function Entrar() {
         {process.env.NODE_ENV !== "production" && (
         <div className="mt-10 rounded-2xl border border-dashed border-line p-5">
           <p className="text-sm font-semibold">Modo demonstração</p>
-          <p className="mt-1 text-xs text-ink-soft">Contas de teste com dados locais, sem e-mail. Não passam pelo Supabase.</p>
+          <p className="mt-1 text-xs text-ink-soft">Contas de teste com dados locais, sem e-mail. Não usam o banco de dados real.</p>
           <div className="mt-3 flex flex-col gap-2">
             {demos.map((d) => (
               <button key={d.email} className="btn btn-ghost btn-sm justify-start text-emerald" onClick={() => demo(d.email)}>

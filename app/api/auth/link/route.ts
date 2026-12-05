@@ -1,19 +1,18 @@
 import { NextResponse } from "next/server";
-import { supabaseServer } from "@/lib/supabase/server";
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { currentUser } from "@/lib/server/session";
+import { db as getDb } from "@/lib/server/db";
 
 /**
  * Chamado logo depois do login por código. O e-mail já foi comprovado pelo código, então aqui:
  * garante o perfil, liga a conta à psicanalista (se o e-mail for o dela) e às matrículas feitas com esse e-mail.
  */
 export async function POST() {
-  const sb = await supabaseServer();
-  const { data } = await sb.auth.getUser();
-  const user = data.user;
-  if (!user?.email) return NextResponse.json({ error: "não autenticado" }, { status: 401 });
+  const cu = await currentUser();
+  const user = cu ? { id: cu.uid, email: cu.email } : null;
+  if (!user) return NextResponse.json({ error: "não autenticado" }, { status: 401 });
 
   const email = user.email.toLowerCase();
-  const db = supabaseAdmin();
+  const db = getDb();
 
   await db.from("profiles").upsert({ id: user.id, email }, { onConflict: "id", ignoreDuplicates: true });
 

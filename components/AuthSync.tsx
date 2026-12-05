@@ -3,17 +3,15 @@
 import { useEffect } from "react";
 import { actions, useDB } from "@/lib/store";
 import { fetchCatalog } from "@/lib/catalog";
-import { supabaseBrowser } from "@/lib/supabase/browser";
 import type { Role } from "@/lib/types";
 
-/** Mantém o catálogo e a sessão do navegador alinhados ao Supabase. */
+/** Mantém o catálogo e a sessão do navegador alinhados ao servidor. */
 export function AuthSync() {
   const email = useDB().session?.email;
   const real = useDB().session?.real;
 
-  // Sessão real: lê o login do Supabase e liga ao perfil/papel no servidor.
+  // Sessão real: lê o login do servidor e liga ao perfil/papel no servidor.
   useEffect(() => {
-    const sb = supabaseBrowser();
     let cancelled = false;
 
     async function apply(hasSession: boolean) {
@@ -28,13 +26,9 @@ export function AuthSync() {
       await actions.refresh();
     }
 
-    sb.auth.getSession().then(({ data }: { data: { session: unknown } }) => apply(!!data.session));
-    const { data: sub } = sb.auth.onAuthStateChange((event: string, session: unknown) => {
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT") void apply(!!session);
-    });
+    fetch("/api/auth/session").then((r) => r.json()).then((j: { signedIn: boolean }) => { if (!cancelled) void apply(j.signedIn); }).catch(() => {});
     return () => {
       cancelled = true;
-      sub.subscription.unsubscribe();
     };
   }, []);
 

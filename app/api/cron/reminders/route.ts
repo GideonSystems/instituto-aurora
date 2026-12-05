@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { db as getDb } from "@/lib/server/db";
 import { sendMail } from "@/lib/server/mail";
 
-/** Lembrete por e-mail dos encontros de amanhã (horário de Brasília). Chamado pelo cron da Vercel, 1x por dia. */
+/** Lembrete por e-mail dos encontros de amanhã (horário de Brasília). Chamado pelo cron do servidor (ver deploy/crontab). */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const db = supabaseAdmin();
+  const db = getDb();
   const br = new Date(Date.now() - 3 * 3600_000 + 24 * 3600_000); // amanhã em Brasília (UTC-3)
   const day = br.toISOString().slice(0, 10);
   const { data: list } = await db

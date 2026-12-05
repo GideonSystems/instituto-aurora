@@ -1,7 +1,7 @@
 import "server-only";
 import type { Admin } from "./ctx";
 
-const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://instituto-aurora-two.vercel.app";
+const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** Texto simples + link do Meet viram um e-mail com a marca do Instituto. */

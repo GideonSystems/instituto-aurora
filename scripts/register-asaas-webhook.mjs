@@ -1,4 +1,4 @@
-// Registra (ou atualiza) o webhook do Asaas. Uso: node scripts/register-asaas-webhook.mjs https://SEU-DOMINIO.vercel.app
+// Registra (ou atualiza) o webhook do Asaas. Uso: node scripts/register-asaas-webhook.mjs https://SEU-DOMINIO.com.br
 import nextEnv from "@next/env";
 nextEnv.loadEnvConfig(process.cwd());
 

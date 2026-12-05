@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { sendMail } from "@/lib/server/mail";
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { db as getDb } from "@/lib/server/db";
 
 /**
  * Webhook do Asaas: é a FONTE DE VERDADE do pagamento (a tela só consulta o status).
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   const evt = (await req.json().catch(() => null)) as AsaasEvent | null;
   if (!evt?.event || !evt.payment) return NextResponse.json({ ok: true, ignored: true });
 
-  const db = supabaseAdmin();
+  const db = getDb();
   const ref = evt.payment.externalReference;
   const q = db.from("payments").select("id, enrollment_id, status, method");
   const { data: pay } = await (ref ? q.eq("id", ref) : q.eq("external_id", evt.payment.id)).maybeSingle();
