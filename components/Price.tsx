@@ -2,28 +2,28 @@ import { brl } from "@/lib/format";
 import { priceSummary } from "@/lib/payments";
 import type { Settings } from "@/lib/types";
 
-/** Preço em destaque: Pix com desconto e parcelamento máximo no cartão. */
+/** Preço em destaque: a parcela no cartão (juros já incluídos); embaixo, pequeno, o valor cheio e o Pix com desconto. */
 export function Price({ priceCents, maxInstallments, settings, tone = "light" }: { priceCents: number; maxInstallments: number; settings: Settings; tone?: "light" | "dark" }) {
   const s = priceSummary(priceCents, maxInstallments, settings);
   const dark = tone === "dark";
+  const soft = dark ? "text-paper/65" : "text-ink-soft";
   return (
     <div className="tabular">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className={`font-display text-[2.4rem] leading-none ${dark ? "text-gold" : "text-emerald"}`}>{brl(s.pixCents)}</span>
-        {s.discountPct > 0 && (
-          <span className="rounded-full bg-gold px-2.5 py-1 text-[0.7rem] font-bold uppercase tracking-wide text-emerald">
-            {s.discountPct}% off no Pix
-          </span>
-        )}
-      </div>
+      {s.installments > 1 ? (
+        <p className={`flex flex-wrap items-baseline gap-x-2 leading-none ${dark ? "text-gold" : "text-emerald"}`}>
+          <span className="font-display text-[1.5rem]">{s.installments}x de</span>
+          <span className="font-display text-[2.4rem]">{brl(s.parcelCents)}</span>
+        </p>
+      ) : (
+        <p className={`font-display text-[2.4rem] leading-none ${dark ? "text-gold" : "text-emerald"}`}>{brl(priceCents)}</p>
+      )}
+      {s.installments > 1 && <p className={`mt-2 text-xs ${soft}`}>no cartão, com juros · valor {brl(priceCents)}</p>}
       {s.discountPct > 0 && (
-        <p className={`mt-1 text-xs ${dark ? "text-paper/60" : "text-ink-soft"}`}>
-          de <s>{brl(priceCents)}</s> à vista no Pix
+        <p className={`mt-1 text-sm ${soft}`}>
+          ou <strong className={dark ? "text-paper" : "text-ink"}>{brl(s.pixCents)}</strong> no Pix
+          <span className="ml-1.5 whitespace-nowrap rounded-full bg-gold px-2 py-0.5 align-middle text-[0.65rem] font-bold uppercase tracking-wide text-emerald">{s.discountPct}% off</span>
         </p>
       )}
-      <p className={`mt-2 text-sm font-semibold ${dark ? "text-paper" : "text-ink"}`}>
-        ou <span className="rounded-md bg-emerald px-1.5 py-0.5 text-paper">{s.installments}x de {brl(s.parcelCents)}</span> no cartão
-      </p>
     </div>
   );
 }
