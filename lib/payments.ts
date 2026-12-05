@@ -33,10 +33,14 @@ export const mockGateway: PaymentGateway = {
   },
 };
 
+/** Menor cobrança aceita pelo Asaas. */
+export const MIN_CHARGE_CENTS = 500;
+
 /** Taxa repassada ao cliente (quando ativado nas configurações). Retorna centavos. */
 export function feeFor(method: PaymentMethod, baseCents: number, installments: number, s: Settings) {
   // Pix automático: desconto sobre o preço de tabela (valor negativo), no lugar de qualquer taxa.
-  if (method === "pix") return -Math.round((baseCents * (s.pixDiscountPct ?? 0)) / 100);
+  // O Asaas não aceita cobrança abaixo de R$ 5,00: o desconto nunca leva o valor para menos que isso.
+  if (method === "pix") return -Math.min(Math.round((baseCents * (s.pixDiscountPct ?? 0)) / 100), Math.max(0, baseCents - MIN_CHARGE_CENTS));
   if (!s.passFee || method === "pix_direto") return 0;
   const pct = s.cardFeeBasePct + Math.max(0, installments - 1) * s.cardFeePerInstallmentPct;
   // Gross-up para que o Instituto receba o valor cheio depois da taxa.

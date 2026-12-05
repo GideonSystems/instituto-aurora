@@ -18,7 +18,7 @@ export function Price({ priceCents, maxInstallments, settings, tone = "light" }:
         <p className={`font-display text-[2.4rem] leading-none ${dark ? "text-gold" : "text-emerald"}`}>{brl(priceCents)}</p>
       )}
       {s.installments > 1 && <p className={`mt-2 text-xs ${soft}`}>no cartão, com juros · valor {brl(priceCents)}</p>}
-      {s.discountPct > 0 && (
+      {s.discountPct > 0 && s.pixCents < priceCents && (
         <p className={`mt-1 text-sm ${soft}`}>
           ou <strong className={dark ? "text-paper" : "text-ink"}>{brl(s.pixCents)}</strong> no Pix
           <span className="ml-1.5 whitespace-nowrap rounded-full bg-gold px-2 py-0.5 align-middle text-[0.65rem] font-bold uppercase tracking-wide text-emerald">{s.discountPct}% off</span>
