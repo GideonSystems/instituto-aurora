@@ -144,7 +144,7 @@ export function CheckoutView({ slug }: { slug: string }) {
       <form onSubmit={submit} noValidate className="space-y-12">
         <div>
           <h1 className="text-[2.6rem] text-emerald md:text-5xl">Comece o {program.name}</h1>
-          <p className="mt-3 text-ink-soft">Uma tela só. Depois do pagamento, seus {program.sessions.length} encontros são liberados na hora.</p>
+          <p className="mt-3 text-ink-soft">Uma tela só. Depois do pagamento, {program.sessions.length === 1 ? "seu encontro é liberado" : `seus ${program.sessions.length} encontros são liberados`} na hora.</p>
         </div>
 
         {Object.keys(errors).length > 0 && (
