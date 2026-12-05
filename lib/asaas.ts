@@ -33,7 +33,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export async function findOrCreateCustomer(c: { name: string; email: string; cpf: string; phone: string }) {
+export interface Address { cep: string; street: string; number: string; complement?: string; district: string; city: string; uf: string }
+
+export async function findOrCreateCustomer(c: { name: string; email: string; cpf: string; phone: string; address?: Address }) {
   const cpf = c.cpf.replace(/\D/g, "");
   const found = await call<{ data: { id: string }[] }>(`/customers?cpfCnpj=${cpf}&limit=1`);
   if (found.data[0]) return found.data[0].id;
@@ -44,6 +46,10 @@ export async function findOrCreateCustomer(c: { name: string; email: string; cpf
       email: c.email,
       cpfCnpj: cpf,
       mobilePhone: c.phone.replace(/\D/g, ""),
+      ...(c.address ? {
+        postalCode: c.address.cep.replace(/\D/g, ""), address: c.address.street, addressNumber: c.address.number,
+        complement: c.address.complement || undefined, province: c.address.district,
+      } : {}),
       notificationDisabled: true, // as comunicações com o cliente são do Instituto
     }),
   });

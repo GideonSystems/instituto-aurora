@@ -5,6 +5,7 @@ import { Siren, Sparkles } from "lucide-react";
 import { Gate } from "./Gate";
 import { Questions } from "./Questions";
 import { SessionRecords } from "./SessionRecords";
+import { Anamnese } from "./Anamnese";
 import { actions, apptsOf, useDB, useReady } from "@/lib/store";
 import { fmtShort, parseLocal } from "@/lib/agenda";
 import type { DB, Enrollment } from "@/lib/types";
@@ -16,19 +17,20 @@ export function TherapistPanel() {
   const s = db.session;
 
   if (!ready) return <div className="px-5 py-24 text-center text-ink-soft">Carregando…</div>;
-  if (!s || s.role !== "terapeuta")
+  if (!s || (s.role !== "terapeuta" && s.role !== "admin"))
     return <Gate title="Área da psicanalista" text="Entre com a conta de psicanalista para ver sua agenda e seus pacientes." cta="Entrar" href="/entrar" />;
 
-  const mine = db.enrollments.filter((e) => e.therapistId === s.therapistId && e.status === "ativa");
+  const isAdmin = s.role === "admin";
+  const mine = db.enrollments.filter((e) => (isAdmin || e.therapistId === s.therapistId) && e.status === "ativa");
   const myAppts = db.appointments
-    .filter((a) => a.therapistId === s.therapistId && ["confirmado", "aguardando_aprovacao"].includes(a.status))
+    .filter((a) => (isAdmin || a.therapistId === s.therapistId) && ["confirmado", "aguardando_aprovacao"].includes(a.status))
     .sort((a, b) => a.start.localeCompare(b.start));
   const alerts = db.alerts.filter((a) => !a.handled && mine.some((e) => e.id === a.enrollmentId));
   const current = mine.find((e) => e.id === sel);
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-8 md:py-12">
-      <h1 className="text-[2.6rem] text-emerald md:text-5xl">Minha agenda</h1>
+      <h1 className="text-[2.6rem] text-emerald md:text-5xl">{isAdmin ? "Atendimentos" : "Minha agenda"}</h1>
       <p className="mt-1 text-ink-soft">{s.name}</p>
 
       {alerts.length > 0 && (
@@ -131,6 +133,8 @@ function Patient({ en, db, author }: { en: Enrollment; db: DB; author: string })
         <p className="text-sm text-ink-soft">{program.name} · {done} de {program.sessions.length} encontros · {en.phone}</p>
         {en.partner && <p className="text-sm text-ink-soft">Parceiro(a): {en.partner.name}</p>}
       </div>
+
+      {db.session?.real && <Anamnese enrollmentId={en.id} mode="equipe" />}
 
       <div className="rounded-2xl border border-gold/60 bg-gold-pale/50 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">

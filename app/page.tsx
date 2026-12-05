@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, CalendarCheck, CreditCard, Percent, ShieldCheck, Sparkles, Video } from "lucide-react";
 import { Mark } from "@/components/Logo";
-import { Catalog, Faq, Therapists } from "@/components/home";
+import { Book, Catalog, Faq, Therapists } from "@/components/home";
 import { Float, Reveal, Rise } from "@/components/motion";
 import { settings } from "@/lib/seed";
 
@@ -107,6 +107,9 @@ export default function Home() {
         </Reveal>
         <div className="mt-12">
           <Reveal><Therapists /></Reveal>
+        </div>
+        <div className="mt-10">
+          <Reveal><Book /></Reveal>
         </div>
       </section>
 

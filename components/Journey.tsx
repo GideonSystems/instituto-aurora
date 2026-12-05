@@ -9,6 +9,7 @@ import { validEmail } from "@/lib/format";
 import { Scheduler } from "./Scheduler";
 import { Questions } from "./Questions";
 import { ClientSummaries } from "./SessionRecords";
+import { Anamnese } from "./Anamnese";
 import { deriveItems } from "@/lib/notifications";
 import type { Appointment, Enrollment } from "@/lib/types";
 
@@ -141,6 +142,7 @@ function EnrollmentJourney({ enr, all, onPick }: { enr: Enrollment; all: Enrollm
       </header>
 
       <Pendencias />
+      {db.session?.real && <div className="mt-8"><Anamnese enrollmentId={enr.id} mode="paciente" /></div>}
 
       <div className="mt-8 grid gap-8 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="space-y-8">

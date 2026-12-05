@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db as getDb } from "@/lib/server/db";
-import { AsaasError, createCharge, findOrCreateCustomer, getPixQr } from "@/lib/asaas";
+import { AsaasError, createCharge, findOrCreateCustomer, getPixQr, type Address } from "@/lib/asaas";
+import { encryptNote } from "@/lib/server/ctx";
 import { feeFor } from "@/lib/payments";
 import { settings as defaults } from "@/lib/seed";
 import { maskCpf, validCpf, validEmail } from "@/lib/format";
@@ -25,6 +26,7 @@ export async function POST(req: Request) {
   const b = (await req.json().catch(() => null)) as {
     programSlug?: string; therapistId?: string; name?: string; email?: string; phone?: string;
     cpf?: string; method?: string; installments?: number; consent?: boolean;
+    emergencyName?: string; emergencyPhone?: string; address?: Partial<Address>;
   } | null;
   if (!b) return bad("Requisição inválida.");
 
@@ -34,6 +36,16 @@ export async function POST(req: Request) {
   if (!validEmail(email)) return bad("E-mail inválido.");
   if (!validCpf(b.cpf ?? "")) return bad("CPF inválido.");
   if ((b.phone ?? "").replace(/\D/g, "").length < 10) return bad("WhatsApp inválido.");
+  if ((b.emergencyPhone ?? "").replace(/\D/g, "").length < 10) return bad("Telefone de emergência inválido.");
+  if ((b.emergencyPhone ?? "").replace(/\D/g, "") === (b.phone ?? "").replace(/\D/g, "")) return bad("O telefone de emergência deve ser de outra pessoa.");
+  const a = b.address ?? {};
+  const clip = (v: unknown, n = 120) => String(v ?? "").trim().slice(0, n);
+  const address: Address = {
+    cep: clip(a.cep, 9), street: clip(a.street), number: clip(a.number, 20), complement: clip(a.complement, 60),
+    district: clip(a.district, 80), city: clip(a.city, 80), uf: clip(a.uf, 2).toUpperCase(),
+  };
+  if (address.cep.replace(/\D/g, "").length !== 8 || !address.street || !address.number || !address.district || !address.city || address.uf.length !== 2)
+    return bad("Endereço incompleto.");
   if (b.consent !== true) return bad("É preciso aceitar o termo de consentimento.");
   if (b.method !== "pix" && b.method !== "cartao") return bad("Forma de pagamento indisponível.");
   const method = b.method;
@@ -65,7 +77,8 @@ export async function POST(req: Request) {
     .from("enrollments")
     .insert({
       program_id: prog.id, therapist_id: th.id, client_name: name, client_email: email, phone: b.phone,
-      cpf_masked: maskCpf(b.cpf!), status: "aguardando_pagamento", credits_total: count || 8,
+      cpf_masked: maskCpf(b.cpf!), cpf_encrypted: encryptNote(b.cpf!.replace(/\D/g, "")),
+      emergency_name: clip(b.emergencyName, 80) || null, emergency_phone: clip(b.emergencyPhone, 20), address, status: "aguardando_pagamento", credits_total: count || 8,
       price_cents: prog.price_cents, consent_version: s.consentVersion, consent_at: new Date().toISOString(),
     })
     .select("id").single();
@@ -81,7 +94,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const customer = await findOrCreateCustomer({ name, email, cpf: b.cpf!, phone: b.phone! });
+    const customer = await findOrCreateCustomer({ name, email, cpf: b.cpf!, phone: b.phone!, address });
     const charge = await createCharge({
       customer,
       method: method === "pix" ? "PIX" : "CREDIT_CARD",

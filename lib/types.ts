@@ -39,6 +39,8 @@ export interface Program {
   draft?: boolean;
 }
 
+export interface Credential { title: string; org: string; year: string; file?: string; verify?: string }
+
 export interface Therapist {
   id: string;
   name: string;
@@ -46,6 +48,9 @@ export interface Therapist {
   email: string;
   bio: string;
   focus: string[];
+  /** título profissional, ex.: Psicanalista Clínica | CBO */
+  title?: string;
+  credentials?: Credential[];
   /** 1 = segunda … 5 = sexta */
   weekdays: number[];
   startHour: number;
@@ -71,6 +76,12 @@ export interface Settings {
   pixDirectNeedsApproval: boolean;
   pixKey: string;
   consentVersion: string;
+  /** WhatsApp: números (com DDD) que recebem o prontuário completo */
+  whatsappAdminNumbers?: string;
+  /** o que o paciente recebe: "resumo" (via do paciente) ou "completo" */
+  prontuarioPatientCopy?: "resumo" | "completo";
+  /** envia automaticamente por WhatsApp ao processar a transcrição */
+  prontuarioAutoSend?: boolean;
 }
 
 export type EnrollmentStatus = "aguardando_pagamento" | "ativa" | "concluida" | "cancelada";

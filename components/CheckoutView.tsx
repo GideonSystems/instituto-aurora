@@ -30,6 +30,11 @@ export function CheckoutView({ slug }: { slug: string }) {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [cpf, setCpf] = useState("");
+  const [emName, setEmName] = useState("");
+  const [emPhone, setEmPhone] = useState("");
+  const [addr, setAddr] = useState({ cep: "", street: "", number: "", complement: "", district: "", city: "", uf: "" });
+  const setA = (k: keyof typeof addr, v: string) => setAddr((p) => ({ ...p, [k]: v }));
+  const [cepMsg, setCepMsg] = useState("");
   const [therapistId, setTherapistId] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("pix");
   const [installments, setInstallments] = useState(1);
@@ -58,6 +63,20 @@ export function CheckoutView({ slug }: { slug: string }) {
     );
   }
 
+  async function lookupCep(raw: string) {
+    const d = raw.replace(/\D/g, "");
+    if (d.length !== 8) return;
+    setCepMsg("Buscando endereço…");
+    try {
+      const r = await fetch(`https://viacep.com.br/ws/${d}/json/`);
+      const j = await r.json();
+      if (j.erro) { setCepMsg("CEP não encontrado. Preencha o endereço."); return; }
+      setAddr((p) => ({ ...p, street: j.logradouro || p.street, district: j.bairro || p.district, city: j.localidade || p.city, uf: j.uf || p.uf }));
+      setCepMsg("");
+      requestAnimationFrame(() => document.getElementById("num")?.focus());
+    } catch { setCepMsg("Não foi possível buscar o CEP. Preencha o endereço."); }
+  }
+
   if (charge) return <PaymentStep charge={charge} onDone={() => router.push("/entrar")} onRetry={() => setCharge(null)} />;
 
   const fee = feeFor(method, program.priceCents, installments, db.settings);
@@ -71,6 +90,10 @@ export function CheckoutView({ slug }: { slug: string }) {
     if (!validEmail(email)) er.email = "Digite um e-mail válido, por exemplo nome@email.com.";
     if (phone.replace(/\D/g, "").length < 10) er.phone = "Digite o WhatsApp com DDD.";
     if (!validCpf(cpf)) er.cpf = "O CPF é necessário para o pagamento. Confira os 11 dígitos.";
+    if (emPhone.replace(/\D/g, "").length < 10) er.emPhone = "Informe um telefone de emergência com DDD.";
+    else if (emPhone.replace(/\D/g, "") === phone.replace(/\D/g, "")) er.emPhone = "O telefone de emergência deve ser de outra pessoa.";
+    if (addr.cep.replace(/\D/g, "").length !== 8) er.cep = "Informe o CEP com 8 dígitos.";
+    if (!addr.street.trim() || !addr.number.trim() || !addr.district.trim() || !addr.city.trim() || addr.uf.trim().length !== 2) er.addr = "Complete o endereço (rua, número, bairro, cidade e UF).";
     if (!chosenTherapist) er.therapist = "Escolha com quem você quer fazer o programa.";
     if (!consent) er.consent = "Para continuar, aceite o termo de consentimento.";
     setErrors(er);
@@ -86,6 +109,7 @@ export function CheckoutView({ slug }: { slug: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           programSlug: program!.slug, therapistId: chosenTherapist, name: name.trim(), email, phone, cpf,
+          emergencyName: emName.trim(), emergencyPhone: emPhone, address: addr,
           method, installments: method === "cartao" ? installments : 1, consent,
         }),
       });
@@ -148,9 +172,60 @@ export function CheckoutView({ slug }: { slug: string }) {
             <div className="sm:max-w-xs">
               <label htmlFor="cpf" className="label">CPF</label>
               <input id="cpf" inputMode="numeric" className="field tabular" value={cpf} onChange={(e) => setCpf(fmtCpf(e.target.value))} placeholder="000.000.000-00" aria-invalid={!!errors.cpf} />
-              <p className="hint">Exigido pelo gateway para emitir a cobrança. Guardamos apenas os dígitos finais.</p>
+              <p className="hint">Exigido pelo gateway para a cobrança e para o seu prontuário. Guardado criptografado.</p>
             </div>
           )}
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label htmlFor="emname" className="label">Contato de emergência <span className="font-normal text-ink-soft">(nome)</span></label>
+              <input id="emname" className="field" value={emName} onChange={(e) => setEmName(e.target.value)} placeholder="Quem podemos chamar" />
+            </div>
+            <div>
+              <label htmlFor="emphone" className="label">Telefone de emergência</label>
+              <input id="emphone" type="tel" inputMode="tel" className="field" value={emPhone} onChange={(e) => setEmPhone(fmtPhone(e.target.value))} placeholder="(11) 90000-0000" aria-invalid={!!errors.emPhone} />
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset className="space-y-5">
+          <legend className="mb-5 font-display text-3xl text-emerald">Endereço</legend>
+          <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <div>
+              <label htmlFor="cep" className="label">CEP</label>
+              <input id="cep" inputMode="numeric" autoComplete="postal-code" className="field tabular" value={addr.cep}
+                onChange={(e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 8); const f = v.length > 5 ? `${v.slice(0, 5)}-${v.slice(5)}` : v; setA("cep", f); if (v.length === 8) lookupCep(v); }}
+                placeholder="00000-000" aria-invalid={!!errors.cep} aria-describedby="cepmsg" />
+              <p id="cepmsg" className="hint" role="status">{cepMsg}</p>
+            </div>
+            <div>
+              <label htmlFor="street" className="label">Rua / avenida</label>
+              <input id="street" autoComplete="address-line1" className="field" value={addr.street} onChange={(e) => setA("street", e.target.value)} aria-invalid={!!errors.addr} />
+            </div>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <div>
+              <label htmlFor="num" className="label">Número</label>
+              <input id="num" className="field" value={addr.number} onChange={(e) => setA("number", e.target.value)} aria-invalid={!!errors.addr} />
+            </div>
+            <div>
+              <label htmlFor="compl" className="label">Complemento <span className="font-normal text-ink-soft">(opcional)</span></label>
+              <input id="compl" autoComplete="address-line2" className="field" value={addr.complement} onChange={(e) => setA("complement", e.target.value)} />
+            </div>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)]">
+            <div>
+              <label htmlFor="bairro" className="label">Bairro</label>
+              <input id="bairro" className="field" value={addr.district} onChange={(e) => setA("district", e.target.value)} aria-invalid={!!errors.addr} />
+            </div>
+            <div>
+              <label htmlFor="cidade" className="label">Cidade</label>
+              <input id="cidade" autoComplete="address-level2" className="field" value={addr.city} onChange={(e) => setA("city", e.target.value)} aria-invalid={!!errors.addr} />
+            </div>
+            <div>
+              <label htmlFor="uf" className="label">UF</label>
+              <input id="uf" autoComplete="address-level1" maxLength={2} className="field uppercase" value={addr.uf} onChange={(e) => setA("uf", e.target.value.toUpperCase())} aria-invalid={!!errors.addr} />
+            </div>
+          </div>
         </fieldset>
 
         <fieldset>

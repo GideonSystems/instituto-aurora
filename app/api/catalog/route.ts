@@ -55,7 +55,7 @@ export async function POST(req: Request) {
   }
   if (b.op === "therapist") {
     const t = b.therapist;
-    return fail((await db.from("therapists").update({ name: t.name, bio: t.bio, focus: t.focus, weekdays: t.weekdays, start_hour: t.startHour, end_hour: t.endHour }).eq("email", t.email)).error);
+    return fail((await db.from("therapists").update({ name: t.name, bio: t.bio, focus: t.focus, ...(typeof t.title === "string" ? { title: t.title } : {}), weekdays: t.weekdays, start_hour: t.startHour, end_hour: t.endHour }).eq("email", t.email)).error);
   }
   if (b.op === "holidays") {
     const list = b.list as string[];

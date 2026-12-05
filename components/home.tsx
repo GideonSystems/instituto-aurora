@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, Award, BookOpen, ChevronDown } from "lucide-react";
+import type { Therapist } from "@/lib/types";
 import { useDB } from "@/lib/store";
 import { Price } from "./Price";
 import { Reveal } from "./motion";
@@ -77,27 +79,81 @@ export function Therapists() {
   const db = useDB();
   return (
     <div className="grid gap-6 md:grid-cols-2">
-      {db.therapists.map((t) => (
-        <div key={t.id} className="flex gap-5 rounded-[28px] bg-emerald p-6 text-paper md:p-8">
-          <div
-            className="grid h-20 w-20 shrink-0 place-items-center rounded-full border border-gold/60 bg-emerald-mid font-display text-4xl text-gold"
-            aria-hidden
-          >
-            {t.short[0]}
-          </div>
-          <div>
-            <h3 className="text-[1.7rem]">{t.name}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-paper/75">{t.bio}</p>
-            <ul className="mt-4 flex flex-wrap gap-2">
-              {t.focus.map((f) => (
-                <li key={f} className="rounded-full border border-paper/25 px-3 py-1 text-xs text-paper/85">
-                  {f}
+      {db.therapists.map((t) => <TherapistCard key={t.id} t={t} />)}
+    </div>
+  );
+}
+
+function TherapistCard({ t }: { t: Therapist }) {
+  const [open, setOpen] = useState(false);
+  const paras = t.bio.split(/\n\s*\n/).filter(Boolean);
+  return (
+    <article className="flex flex-col gap-5 rounded-[28px] bg-emerald p-6 text-paper sm:flex-row md:p-8">
+      <div
+        className="grid h-20 w-20 shrink-0 place-items-center rounded-full border border-gold/60 bg-emerald-mid font-display text-4xl text-gold"
+        aria-hidden
+      >
+        {t.short[0]}
+      </div>
+      <div className="min-w-0">
+        <h3 className="text-[1.7rem] leading-tight">{t.name}</h3>
+        {t.title && <p className="mt-1 text-xs tracking-wide text-gold">{t.title}</p>}
+        <div id={`bio-${t.id}`} className="mt-3 space-y-3 text-sm leading-relaxed text-paper/80">
+          {(open ? paras : paras.slice(0, 1)).map((p, i) => <p key={i}>{p}</p>)}
+        </div>
+        {paras.length > 1 && (
+          <button className="mt-2 text-sm font-semibold text-gold underline underline-offset-4" aria-expanded={open} aria-controls={`bio-${t.id}`} onClick={() => setOpen(!open)}>
+            {open ? "Mostrar menos" : "Ler bio completa"}
+          </button>
+        )}
+        <ul className="mt-4 flex flex-wrap gap-2">
+          {t.focus.map((f) => (
+            <li key={f} className="rounded-full border border-paper/25 px-3 py-1 text-xs text-paper/85">{f}</li>
+          ))}
+        </ul>
+        {!!t.credentials?.length && (
+          <div className="mt-5 border-t border-paper/15 pt-4">
+            <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.18em] text-gold"><Award size={14} aria-hidden /> CERTIFICADOS</p>
+            <ul className="mt-2 space-y-2 text-sm">
+              {t.credentials.map((c) => (
+                <li key={c.title}>
+                  {c.file ? (
+                    <a href={c.file} target="_blank" rel="noopener noreferrer" className="underline decoration-paper/30 underline-offset-4 hover:decoration-gold">{c.title}</a>
+                  ) : c.title}
+                  <span className="block text-xs text-paper/60">{c.org} · {c.year}</span>
                 </li>
               ))}
             </ul>
           </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+/** Livro da equipe. */
+export function Book() {
+  return (
+    <div className="grid items-center gap-8 rounded-[28px] border border-gold/50 bg-gold-pale/40 p-6 md:grid-cols-[220px_1fr] md:p-10">
+      <div className="relative mx-auto aspect-[2/3] w-44 overflow-hidden rounded-r-xl rounded-l-sm bg-[#e9e9e7] shadow-[8px_10px_30px_rgba(0,0,0,.35)] md:w-full">
+        {/* eslint-disable-next-line @next/next/no-img-element -- capa estática, sem otimização necessária */}
+        <img src="/livro/manual-antiabuso-capa.jpg" alt="" className="absolute inset-x-0 bottom-0 h-[78%] w-full object-cover object-top" />
+        <div className="absolute inset-x-0 top-0 bg-gradient-to-b from-[#e9e9e7] from-70% to-transparent px-4 pb-8 pt-5 text-center">
+          <p className="font-display text-[1.35rem] font-semibold leading-[1.05] tracking-wide text-[#1a1a1a]">MANUAL ANTIABUSO RELIGIOSO</p>
         </div>
-      ))}
+        <p className="absolute inset-x-0 bottom-3 text-center text-[0.6rem] tracking-[0.25em] text-paper/80">DAVID SANTOS · PAULA CARDOSO</p>
+      </div>
+      <div>
+        <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.2em] text-gold-deep"><BookOpen size={15} aria-hidden /> LIVRO DA EQUIPE</p>
+        <h3 className="mt-2 text-[2.2rem] leading-tight text-emerald md:text-5xl">Manual Antiabuso Religioso</h3>
+        <p className="mt-1 text-ink-soft">Como identificar, superar e reconstruir sua fé</p>
+        <p className="mt-4 max-w-2xl leading-relaxed">
+          Escrito por David Santos e Paula Cardoso a partir da própria travessia, o manual ajuda a reconhecer quando o zelo
+          religioso vira controle: a linguagem da culpa, o narcisismo no púlpito, o trauma religioso, o dinheiro como
+          ferramenta de poder. Termina com um guia de saída e reconstrução em 14 dias.
+        </p>
+        <p className="mt-3 text-sm text-ink-soft">1ª edição · Rio de Janeiro, 2026</p>
+      </div>
     </div>
   );
 }

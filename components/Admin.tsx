@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download, Plus, RotateCcw } from "lucide-react";
+import { Download, MessageCircle, Plus, RotateCcw } from "lucide-react";
+import { downloadPost } from "./Anamnese";
 import { Gate } from "./Gate";
 import { deriveItems } from "@/lib/notifications";
 import { iconKeys } from "./ProgramIcon";
@@ -26,7 +27,10 @@ export function Admin() {
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-8 md:py-12">
-      <h1 className="text-[2.6rem] text-emerald md:text-5xl">Painel</h1>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h1 className="text-[2.6rem] text-emerald md:text-5xl">Painel</h1>
+        <a href="/terapeuta" className="btn btn-ghost btn-sm text-emerald">Atendimentos e prontuários</a>
+      </div>
       <div role="tablist" aria-label="Seções do painel" className="strip -mx-5 mt-6 flex gap-1 overflow-x-auto border-b border-line px-5">
         {TABS.map((t) => (
           <button
@@ -230,6 +234,11 @@ function Enrollments() {
               </div>
               <div className="flex items-center gap-3">
                 <span className="tabular text-sm"><strong>{creditsOf(db, e)}</strong> créditos</span>
+                {db.session?.real && (
+                  <button className="btn btn-ghost btn-sm text-emerald" title="Ficha de anamnese em PDF" onClick={() => downloadPost("/api/anamnese", { op: "pdf", enrollmentId: e.id }, "anamnese.pdf").catch((x) => window.alert(x.message))}>
+                    <Download size={14} aria-hidden /> Anamnese
+                  </button>
+                )}
                 <button className="btn btn-ghost btn-sm text-emerald" onClick={() => setOpen(open === e.id ? null : e.id)}>Ajustar</button>
               </div>
             </div>
@@ -591,12 +600,83 @@ function SettingsForm() {
           <input id="pixkey" className="field" value={s.pixKey} onChange={(e) => { setSaved(false); setS({ ...s, pixKey: e.target.value }); }} />
         </div>
       </section>
+      <section>
+        <h2 className="text-3xl text-emerald">Prontuário e WhatsApp</h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="wa-adm">WhatsApp que recebe o prontuário completo</label>
+            <input id="wa-adm" className="field" value={s.whatsappAdminNumbers ?? ""} onChange={(e) => { setSaved(false); setS({ ...s, whatsappAdminNumbers: e.target.value }); }} placeholder="(21) 97193-2210, (21) 90000-0000" />
+            <p className="hint">Separe vários números por vírgula (você e as psicanalistas).</p>
+          </div>
+          <div>
+            <label className="label" htmlFor="wa-pac">O paciente recebe</label>
+            <select id="wa-pac" className="field" value={s.prontuarioPatientCopy ?? "resumo"} onChange={(e) => { setSaved(false); setS({ ...s, prontuarioPatientCopy: e.target.value as "resumo" | "completo" }); }}>
+              <option value="resumo">A via do paciente (resumo acolhedor e tarefa)</option>
+              <option value="completo">O prontuário completo (inclui hipóteses clínicas)</option>
+            </select>
+          </div>
+        </div>
+        <div className="mt-3">{chk("prontuarioAutoSend", "Enviar automaticamente pelo WhatsApp assim que o prontuário for gerado")}</div>
+        {db.session?.real && <WhatsAppConnect />}
+      </section>
       <div className="flex items-center gap-3">
         <button className="btn btn-primary">Salvar configurações</button>
         {saved && <span role="status" className="text-sm text-ok">Salvo.</span>}
         {err && <span role="alert" className="text-sm text-danger">{err}</span>}
       </div>
     </form>
+  );
+}
+
+function WhatsAppConnect() {
+  const [st, setSt] = useState<{ provider?: string; state?: string; number?: string; qr?: string; error?: string }>({});
+  const [test, setTest] = useState("");
+  const [msg, setMsg] = useState("");
+  const call = async (op: string, extra: object = {}) => {
+    const r = await fetch("/api/whatsapp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op, ...extra }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error ?? "Falha");
+    return j;
+  };
+  const refresh = () => call("status").then(setSt).catch((e) => setSt({ error: e.message }));
+  useEffect(() => { refresh(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- só ao abrir
+  useEffect(() => {
+    if (st.state !== "connecting") return;
+    const t = setInterval(() => call("status").then((j) => { if (j.state === "open") setSt(j); }).catch(() => {}), 4000);
+    return () => clearInterval(t);
+  }, [st.state]);
+  const label: Record<string, string> = { open: "Conectado", connecting: "Aguardando leitura do QR Code", close: "Desconectado", sem_instancia: "Ainda não conectado", fora_do_ar: "Serviço fora do ar", desligado: "Não configurado no servidor", externo: "Z-API (gerenciado no painel da Z-API)" };
+  return (
+    <div className="mt-5 rounded-2xl border border-line p-5">
+      <p className="flex items-center gap-2 font-semibold text-emerald"><MessageCircle size={18} aria-hidden /> WhatsApp do Instituto</p>
+      <p className="mt-1 text-sm">{st.error ?? label[st.state ?? ""] ?? "Verificando…"}{st.number ? ` · +${st.number}` : ""}</p>
+      {st.qr && st.state === "connecting" && (
+        <div className="mt-4">
+          {/* eslint-disable-next-line @next/next/no-img-element -- QR Code gerado na hora */}
+          <img src={st.qr} alt="QR Code para conectar o WhatsApp" className="h-60 w-60 rounded-xl border border-line bg-white p-2" />
+          <p className="mt-2 max-w-md text-sm text-ink-soft">No celular do Instituto: WhatsApp → Configurações → Aparelhos conectados → Conectar um aparelho, e aponte para este código. A tela atualiza sozinha.</p>
+        </div>
+      )}
+      <div className="mt-4 flex flex-wrap gap-2">
+        {st.state !== "open" && st.provider === "evolution" && (
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => call("connect").then((j) => setSt({ ...st, ...j })).catch((e) => setMsg(e.message))}>Conectar com QR Code</button>
+        )}
+        {st.state === "open" && (
+          <button type="button" className="btn btn-ghost btn-sm text-danger" onClick={() => { if (window.confirm("Desconectar o WhatsApp do sistema?")) call("logout").then(refresh).catch((e) => setMsg(e.message)); }}>Desconectar</button>
+        )}
+        <button type="button" className="btn btn-ghost btn-sm text-emerald" onClick={refresh}>Atualizar</button>
+      </div>
+      {st.state === "open" && (
+        <div className="mt-4 flex flex-wrap items-end gap-2">
+          <div>
+            <label className="label" htmlFor="wa-test">Enviar mensagem de teste para</label>
+            <input id="wa-test" className="field" value={test} onChange={(e) => setTest(e.target.value)} placeholder="(21) 90000-0000" />
+          </div>
+          <button type="button" className="btn btn-ghost btn-sm text-emerald" onClick={() => call("test", { phone: test }).then(() => setMsg("Mensagem enviada.")).catch((e) => setMsg(e.message))}>Testar</button>
+        </div>
+      )}
+      {msg && <p role="status" className="mt-2 text-sm text-gold-deep">{msg}</p>}
+    </div>
   );
 }
 

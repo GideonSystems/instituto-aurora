@@ -20,6 +20,7 @@ interface TemplateRow { program_id: string; no: number; theme: string; goal: str
 interface TherapistRow {
   short: string; name: string; email: string; bio: string; focus: string[] | null; weekdays: number[] | null;
   start_hour: number; end_hour: number; program_ids: string[] | null;
+  title?: string | null; credentials?: Therapist["credentials"] | null;
 }
 
 export async function fetchCatalog(): Promise<Catalog | null> {
@@ -74,6 +75,8 @@ export async function fetchCatalog(): Promise<Catalog | null> {
     email: t.email,
     bio: t.bio,
     focus: t.focus ?? [],
+    title: t.title ?? "",
+    credentials: t.credentials ?? [],
     weekdays: t.weekdays ?? [1, 2, 3, 4, 5],
     startHour: t.start_hour,
     endHour: t.end_hour,

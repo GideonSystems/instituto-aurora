@@ -242,8 +242,9 @@ export const therapists: Therapist[] = [
     name: "Psi. Paula Cardoso",
     short: "Paula",
     email: "paula@institutoaurora.example",
-    bio: "Psicanalista do Instituto Aurora. Atende individualmente e casais, com escuta acolhedora e linguagem simples. [Bio a revisar]",
-    focus: ["Ansiedade", "Autoestima", "Casais"],
+    title: "Psicanalista Clínica Internacional | CBO: 2515-50",
+    bio: "Profissional com formação em Psicanálise Clínica Internacional, TCC aplicada ao Narcisismo, Pós em Neuropsicologia e Psicodiagnóstico, além de formação em PNL e Hipnose, com conhecimentos voltados à compreensão e ao acolhimento da depressão.\n\nAtuação pautada na escuta qualificada, no respeito à individualidade e na compreensão das singularidades humanas.",
+    focus: ["Depressão", "Narcisismo", "Neurodiversidade (autismo e TDAH)", "Autoconhecimento"],
     weekdays: [1, 2, 3, 4, 5],
     startHour: 10,
     endHour: 21,
@@ -254,8 +255,9 @@ export const therapists: Therapist[] = [
     name: "Psi. David Santos",
     short: "David",
     email: "david@institutoaurora.example",
-    bio: "Psicanalista do Instituto Aurora. Atende individualmente e casais, com atenção especial a vínculos e a história familiar. [Bio a revisar]",
-    focus: ["Vínculos", "Famílias", "Casais"],
+    title: "Psicanalista Clínico Internacional | CBO: 2515-50",
+    bio: "Psicanalista com formação em Capacitação Clínica pela Escola Freudiana e extensão em Psicanálise Contemporânea, com trajetória na Filosofia e formação em Língua Brasileira de Sinais (Libras).\n\nAcredito na potência da escuta e da fala como caminhos para elaborar conflitos, ressignificar dores emocionais, compreender angústias e reconhecer padrões que se repetem ao longo da vida.",
+    focus: ["Conflitos e repetições", "Neurodiversidade (autismo e TDAH)", "Atendimento em Libras", "Trauma religioso"],
     weekdays: [1, 2, 3, 4, 5],
     startHour: 10,
     endHour: 21,
@@ -281,6 +283,9 @@ export const settings: Settings = {
   pixDirectNeedsApproval: true,
   pixKey: "[chave Pix do Instituto]",
   consentVersion: "2026-12-v1",
+  whatsappAdminNumbers: "(21) 97193-2210",
+  prontuarioPatientCopy: "resumo",
+  prontuarioAutoSend: true,
 };
 
 /** Feriados nacionais (editáveis no painel). */

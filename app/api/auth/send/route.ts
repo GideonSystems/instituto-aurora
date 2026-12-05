@@ -3,6 +3,7 @@ import { randomInt } from "node:crypto";
 import { db } from "@/lib/server/db";
 import { sendMail } from "@/lib/server/mail";
 import { hashCode } from "@/lib/server/session";
+import { sendText, whatsappEnabled } from "@/lib/server/whatsapp";
 import { validEmail } from "@/lib/format";
 
 /** Envia o código de login por e-mail. Resposta sempre igual, exista a conta ou não. */
@@ -21,5 +22,11 @@ export async function POST(req: Request) {
   );
   await sendMail(d, email, "Seu código de acesso", `Seu código para entrar no Instituto Aurora é ${code}.\nEle vale por 10 minutos. Se não foi você, ignore este e-mail.`);
   if (!process.env.RESEND_API_KEY && process.env.ALLOW_CONSOLE_CODES === "1") console.log(`[login] código para ${email}: ${code}`);
+  // Também pelo WhatsApp cadastrado na matrícula (chega mais rápido que o e-mail)
+  if (whatsappEnabled()) {
+    const { data: en } = await d.from("enrollments").select("phone").eq("client_email", email).not("phone", "is", null).order("created_at", { ascending: false }).limit(1);
+    const phone = en?.[0]?.phone;
+    if (phone) await sendText(d, phone, `Seu código de acesso ao Instituto Aurora é *${code}*. Vale por 10 minutos. Se não foi você, ignore.`, "codigo_login");
+  }
   return NextResponse.json({ ok: true });
 }
