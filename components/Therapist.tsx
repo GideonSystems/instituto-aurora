@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Siren, Sparkles } from "lucide-react";
 import { Gate } from "./Gate";
 import { Questions } from "./Questions";
+import { SessionRecords } from "./SessionRecords";
 import { actions, apptsOf, useDB, useReady } from "@/lib/store";
 import { fmtShort, parseLocal } from "@/lib/agenda";
 import type { DB, Enrollment } from "@/lib/types";
@@ -161,6 +162,15 @@ function Patient({ en, db, author }: { en: Enrollment; db: DB; author: string })
 
       <Questions enrollmentId={en.id} memberEmail={en.clientEmail} as="terapeuta" />
       {en.partner && en.partner.status === "ativo" && <Questions enrollmentId={en.id} memberEmail={en.partner.email} as="terapeuta" />}
+
+      {db.session?.real && (
+        <SessionRecords
+          enrollmentId={en.id}
+          appointments={appts
+            .filter((a) => ["confirmado", "realizado", "falta"].includes(a.status) && parseLocal(a.start) <= new Date())
+            .map((a) => ({ id: a.id, sessionNo: a.sessionNo, start: a.start }))}
+        />
+      )}
 
       <section>
         <h3 className="text-2xl text-emerald">Notas clínicas (privadas)</h3>

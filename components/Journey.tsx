@@ -8,6 +8,7 @@ import { fmtShort, hoursUntil, withinFreeChange } from "@/lib/agenda";
 import { validEmail } from "@/lib/format";
 import { Scheduler } from "./Scheduler";
 import { Questions } from "./Questions";
+import { ClientSummaries } from "./SessionRecords";
 import { deriveItems } from "@/lib/notifications";
 import type { Appointment, Enrollment } from "@/lib/types";
 
@@ -258,6 +259,7 @@ function EnrollmentJourney({ enr, all, onPick }: { enr: Enrollment; all: Enrollm
 
         <div className="space-y-8">
           {nextSession && <WeeklyTask enr={enr} sessionNo={nextSession.no} />}
+          {db.session?.real && <ClientSummaries enrollmentId={enr.id} />}
           <Questions enrollmentId={enr.id} memberEmail={db.session!.email} as="cliente" therapistName={therapist.name} />
           {program.format === "casal" && <Partner enr={enr} />}
           <Materials program={program} />
