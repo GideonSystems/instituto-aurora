@@ -1,5 +1,5 @@
 export type Role = "cliente" | "terapeuta" | "admin";
-export type IconKey = "wind" | "sprout" | "messages" | "anchor" | "link" | "flower";
+export type IconKey = "wind" | "sprout" | "messages" | "anchor" | "link" | "flower" | "sunrise";
 
 export interface Track {
   id: string;
