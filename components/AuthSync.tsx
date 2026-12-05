@@ -19,14 +19,20 @@ export function AuthSync() {
         if (actions.currentSession()?.real) actions.logout();
         return;
       }
-      const res = await fetch("/api/auth/link", { method: "POST" });
-      if (!res.ok || cancelled) return;
+      const res = await fetch("/api/auth/link", { method: "POST" }).catch(() => null);
+      if (cancelled) return;
+      if (!res?.ok) {
+        // Login vencido: sai; sem rede: libera a tela com o que já existe.
+        if (res?.status === 401) actions.logout();
+        else await actions.refresh();
+        return;
+      }
       const p = (await res.json()) as { email: string; name: string; role: Role; therapistId?: string };
       actions.setSession({ email: p.email, name: p.name, role: p.role, therapistId: p.therapistId, real: true });
       await actions.refresh();
     }
 
-    fetch("/api/auth/session").then((r) => r.json()).then((j: { signedIn: boolean }) => { if (!cancelled) void apply(j.signedIn); }).catch(() => {});
+    fetch("/api/auth/session").then((r) => r.json()).then((j: { signedIn: boolean }) => { if (!cancelled) void apply(j.signedIn); }).catch(() => { void actions.refresh(); });
     return () => {
       cancelled = true;
     };

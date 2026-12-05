@@ -12,7 +12,7 @@ import type { PaymentMethod } from "@/lib/types";
 
 interface Charge {
   paymentId: string; method: "pix" | "cartao"; amountCents: number; installments: number;
-  pixCode: string | null; expiresAt: string | null; invoiceUrl: string | null; programName: string; email: string;
+  pixCode: string | null; expiresAt: string | null; invoiceUrl: string | null; programName: string; email: string; account?: "criada" | "existente" | null;
 }
 
 const QRCodeSVG = dynamic(() => import("qrcode.react").then((m) => m.QRCodeSVG), {
@@ -43,6 +43,9 @@ export function CheckoutView({ slug }: { slug: string }) {
   const [charge, setCharge] = useState<Charge | null>(null);
   const [busy, setBusy] = useState(false);
   const [apiError, setApiError] = useState("");
+  const [pw, setPw] = useState("");
+  const [pw2, setPw2] = useState("");
+  const loggedIn = !!db.session?.real;
 
   const therapists = useMemo(
     () => (program ? db.therapists.filter((t) => t.programIds === "all" || t.programIds.includes(program.id)) : []),
@@ -77,7 +80,8 @@ export function CheckoutView({ slug }: { slug: string }) {
     } catch { setCepMsg("Não foi possível buscar o CEP. Preencha o endereço."); }
   }
 
-  if (charge) return <PaymentStep charge={charge} onDone={() => router.push("/entrar")} onRetry={() => setCharge(null)} />;
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- conta criada agora: recarga completa para o site ler o login
+  if (charge) return <PaymentStep charge={charge} onDone={() => (charge.account === "criada" ? window.location.assign("/jornada") : router.push("/entrar"))} onRetry={() => setCharge(null)} />;
 
   const fee = feeFor(method, program.priceCents, installments, db.settings);
   const total = program.priceCents + fee;
@@ -95,6 +99,10 @@ export function CheckoutView({ slug }: { slug: string }) {
     if (addr.cep.replace(/\D/g, "").length !== 8) er.cep = "Informe o CEP com 8 dígitos.";
     if (!addr.street.trim() || !addr.number.trim() || !addr.district.trim() || !addr.city.trim() || addr.uf.trim().length !== 2) er.addr = "Complete o endereço (rua, número, bairro, cidade e UF).";
     if (!chosenTherapist) er.therapist = "Escolha com quem você quer fazer o programa.";
+    if (!loggedIn) {
+      if (pw.length < 8 || !/[A-Za-zÀ-ÿ]/.test(pw) || !/\d/.test(pw)) er.pw = "Crie uma senha com pelo menos 8 caracteres, com letras e números.";
+      else if (pw !== pw2) er.pw = "As duas senhas não são iguais.";
+    }
     if (!consent) er.consent = "Para continuar, aceite o termo de consentimento.";
     setErrors(er);
     if (Object.keys(er).length) {
@@ -111,6 +119,7 @@ export function CheckoutView({ slug }: { slug: string }) {
           programSlug: program!.slug, therapistId: chosenTherapist, name: name.trim(), email, phone, cpf,
           emergencyName: emName.trim(), emergencyPhone: emPhone, address: addr,
           method, installments: method === "cartao" ? installments : 1, consent,
+          ...(loggedIn ? {} : { password: pw }),
         }),
       });
       const data = await res.json();
@@ -227,6 +236,25 @@ export function CheckoutView({ slug }: { slug: string }) {
             </div>
           </div>
         </fieldset>
+
+        {!loggedIn && (
+          <fieldset className="space-y-5">
+            <legend className="mb-2 font-display text-3xl text-emerald">Sua senha de acesso</legend>
+            <p className="text-sm text-ink-soft">Depois você entra na sua jornada com o <strong>CPF ou o e-mail</strong> e esta senha.</p>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <label htmlFor="pw" className="label">Senha</label>
+                <input id="pw" type="password" autoComplete="new-password" className="field" value={pw} onChange={(e) => setPw(e.target.value)} aria-invalid={!!errors.pw} aria-describedby="pw-hint" />
+                <p id="pw-hint" className="hint">Mínimo de 8 caracteres, com letras e números.</p>
+              </div>
+              <div>
+                <label htmlFor="pw2" className="label">Repita a senha</label>
+                <input id="pw2" type="password" autoComplete="new-password" className="field" value={pw2} onChange={(e) => setPw2(e.target.value)} aria-invalid={!!errors.pw} />
+              </div>
+            </div>
+            <p className="text-sm text-ink-soft">Já tem conta? <Link href="/entrar" className="font-semibold text-emerald underline underline-offset-4">Entre primeiro</Link> e a compra fica ligada a ela.</p>
+          </fieldset>
+        )}
 
         <fieldset>
           <legend className="mb-5 font-display text-3xl text-emerald">Com quem você quer fazer</legend>
@@ -359,9 +387,12 @@ function PaymentStep({ charge, onDone, onRetry }: { charge: Charge; onDone: () =
         <CheckCircle2 size={56} className="mx-auto text-ok" strokeWidth={1.3} aria-hidden />
         <h1 className="mt-6 text-5xl text-emerald">Pagamento confirmado</h1>
         <p className="mt-4 text-ink-soft">
-          Bem-vinda(o) ao {charge.programName}. Seus encontros já estão liberados. Entre com o e-mail {charge.email} para agendar.
+          Bem-vinda(o) ao {charge.programName}. Seus encontros já estão liberados.{" "}
+          {charge.account === "criada"
+            ? "Sua conta já está criada: é só seguir para agendar."
+            : `Entre com o CPF ou o e-mail ${charge.email} para agendar.`}
         </p>
-        <button onClick={onDone} className="btn btn-primary mt-8">Entrar e agendar</button>
+        <button onClick={onDone} className="btn btn-primary mt-8">{charge.account === "criada" ? "Ir para minha jornada" : "Entrar e agendar"}</button>
       </section>
     );
   }

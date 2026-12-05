@@ -29,9 +29,17 @@ let state: DB = baseDB;
 let loaded = false;
 const listeners = new Set<() => void>();
 
+let synced = false; // sessão real: true depois da primeira leitura do servidor
+
 function persist() {
-  if (state.session?.real) return; // dados reais ficam só em memória, nunca no localStorage
   try {
+    if (state.session?.real) {
+      // Conta real: guarda só o catálogo e quem está logado (sem dados pessoais),
+      // para a próxima abertura já mostrar o cabeçalho e o catálogo certos, sem trocar a tela.
+      const { tracks, programs, therapists, holidays, settings, session } = state;
+      localStorage.setItem(KEY, JSON.stringify({ tracks, programs, therapists, holidays, settings, session, real: true }));
+      return;
+    }
     localStorage.setItem(KEY, JSON.stringify(state));
   } catch {
     /* armazenamento indisponível: segue em memória */
@@ -46,7 +54,11 @@ function load() {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      state = { ...baseDB, ...JSON.parse(raw) };
+      const saved = JSON.parse(raw);
+      if (saved.real) {
+        const { real: _r, ...rest } = saved; // eslint-disable-line @typescript-eslint/no-unused-vars
+        state = { ...baseDB, ...rest };
+      } else state = { ...baseDB, ...saved };
       return;
     }
   } catch {
@@ -85,6 +97,14 @@ export function useDB(): DB {
 }
 /** true depois que o navegador carregou os dados locais (evita piscar “não encontrado”). */
 export function useReady() {
+  return useSyncExternalStore(
+    subscribe,
+    () => loaded && (!state.session?.real || synced),
+    () => false,
+  );
+}
+/** true assim que os dados locais (catálogo) carregaram, sem esperar o login. */
+export function useLoaded() {
   return useSyncExternalStore(
     subscribe,
     () => loaded,
@@ -196,6 +216,10 @@ export const actions = {
       if (r.ok) actions.setServerData(await r.json());
     } catch {
       /* sem rede: mantém o que já está na tela */
+    }
+    if (!synced) {
+      synced = true;
+      emit();
     }
   },
   resetDemo() {

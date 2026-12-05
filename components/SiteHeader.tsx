@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { LogOut, Menu, X } from "lucide-react";
+import { KeyRound, LogOut, Menu, X } from "lucide-react";
 import { Wordmark } from "./Logo";
 import { NotificationBell } from "./NotificationBell";
 import { actions, useDB } from "@/lib/store";
@@ -26,10 +26,29 @@ export function SiteHeader() {
   // No painel e na jornada o cabeçalho é mais enxuto.
   const app = path.startsWith("/jornada") || path.startsWith("/admin") || path.startsWith("/terapeuta");
 
+  async function signOut() {
+    setOpen(false);
+    if (s?.real) await fetch("/api/auth/logout", { method: "POST" });
+    actions.logout();
+  }
+
   return (
-    <header className="sticky top-0 z-40 border-b border-line/70 bg-paper/90 backdrop-blur-md">
-      <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-4 px-5">
-        <Link href="/" aria-label="Instituto Aurora — início" className="shrink-0">
+    <header className="sticky top-0 z-40 border-b border-line/70 bg-paper md:bg-paper/90 md:backdrop-blur-md">
+      <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-5">
+        <Link
+          href="/"
+          aria-label="Instituto Aurora — início"
+          className="shrink-0"
+          onClick={(e) => {
+            setOpen(false);
+            if (path === "/") {
+              // Já na home: sobe até o topo (e tira o #âncora da barra de endereço).
+              e.preventDefault();
+              if (location.hash) history.replaceState(null, "", "/");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+          }}
+        >
           <Wordmark />
         </Link>
 
@@ -43,7 +62,7 @@ export function SiteHeader() {
           </nav>
         )}
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
           {s ? (
             <>
               <NotificationBell />
@@ -51,12 +70,20 @@ export function SiteHeader() {
                 <span className="hidden sm:inline">{homeLabel}</span>
                 <span className="sm:hidden">{s?.role === "cliente" ? "Jornada" : s?.role === "admin" ? "Painel" : "Agenda"}</span>
               </Link>
+              {s.real && (
+                <Link
+                  href="/entrar/senha"
+                  className="hidden h-11 w-11 place-items-center rounded-full text-ink-soft hover:bg-paper-deep hover:text-emerald sm:grid"
+                  aria-label="Senha de acesso"
+                  title="Senha de acesso"
+                >
+                  <KeyRound size={19} aria-hidden />
+                </Link>
+              )}
+              {/* Nas páginas públicas do celular, "Sair" fica dentro do menu ☰ (o cabeçalho não cabe). */}
               <button
-                onClick={async () => {
-                  if (s.real) await fetch("/api/auth/logout", { method: "POST" });
-                  actions.logout();
-                }}
-                className="grid h-11 w-11 place-items-center rounded-full text-ink-soft hover:bg-paper-deep hover:text-emerald sm:w-auto sm:px-3 sm:text-sm sm:font-medium"
+                onClick={signOut}
+                className={`${app ? "grid" : "hidden md:grid"} h-11 w-11 place-items-center rounded-full text-ink-soft hover:bg-paper-deep hover:text-emerald sm:w-auto sm:px-3 sm:text-sm sm:font-medium`}
                 aria-label="Sair"
               >
                 <LogOut size={20} className="sm:hidden" aria-hidden />
@@ -92,6 +119,16 @@ export function SiteHeader() {
               {l.label}
             </Link>
           ))}
+          {s?.real && (
+            <Link href="/entrar/senha" onClick={() => setOpen(false)} className="flex items-center gap-2 border-b border-line/60 py-3.5 text-base font-medium text-ink">
+              <KeyRound size={18} aria-hidden /> Senha de acesso
+            </Link>
+          )}
+          {s && (
+            <button onClick={signOut} className="flex w-full items-center gap-2 py-3.5 text-left text-base font-medium text-ink">
+              <LogOut size={18} aria-hidden /> Sair
+            </button>
+          )}
         </nav>
       )}
     </header>

@@ -8,12 +8,12 @@ import { useDB } from "@/lib/store";
 import { Price } from "./Price";
 import { Reveal } from "./motion";
 import { Skeleton } from "./Skeleton";
-import { useReady } from "@/lib/store";
+import { useLoaded } from "@/lib/store";
 import { ProgramIcon } from "./ProgramIcon";
 
 export function Catalog() {
   const db = useDB();
-  const ready = useReady();
+  const ready = useLoaded();
   if (!ready) return <CatalogSkeleton />;
   return (
     <div className="space-y-4">

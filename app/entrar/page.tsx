@@ -14,11 +14,34 @@ const demos = [
 
 export default function Entrar() {
   const router = useRouter();
+  const [mode, setMode] = useState<"senha" | "codigo">("senha");
+  const [forgot, setForgot] = useState(false);
+  const [login, setLogin] = useState("");
+  const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
   const [step, setStep] = useState<"email" | "code">("email");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  async function signIn(e: React.FormEvent) {
+    e.preventDefault();
+    const id = login.trim();
+    const cpfDigits = id.replace(/\D/g, "");
+    if (!id.includes("@") && cpfDigits.length !== 11) return setError("Digite o CPF (11 números) ou o e-mail.");
+    if (!password) return setError("Digite a senha.");
+    setError("");
+    setBusy(true);
+    const res = await fetch("/api/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: id.includes("@") ? id.toLowerCase() : cpfDigits, password }) }).catch(() => null);
+    setBusy(false);
+    if (!res?.ok) {
+      const j = await res?.json().catch(() => null);
+      return setError(j?.error ?? "Sem conexão. Tente de novo.");
+    }
+    // Recarrega para o AuthSync ler o login novo e levar ao painel certo.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga completa: o site relê o login novo
+    window.location.assign("/jornada");
+  }
 
   async function sendCode(e: React.FormEvent) {
     e.preventDefault();
@@ -46,7 +69,8 @@ export default function Entrar() {
     setBusy(false);
     if (!res?.ok) return setError("Código incorreto ou vencido. Confira o e-mail ou peça um novo código.");
     // O AuthSync liga o login ao perfil e define o papel; vamos para a jornada e o cabeçalho leva ao painel certo.
-    router.push("/jornada");
+    // Quem esqueceu a senha segue direto para criar uma nova.
+    window.location.assign(forgot ? "/entrar/senha" : "/jornada");
   }
 
   function demo(addr: string) {
@@ -59,11 +83,52 @@ export default function Entrar() {
       <div>
         <Mark className="h-14 w-14" tone="emerald" />
         <h1 className="mt-6 text-[2.8rem] text-emerald md:text-6xl">Entrar na sua jornada</h1>
-        <p className="mt-4 max-w-sm text-ink-soft">Sem senha. Enviamos um código para o e-mail que você usou na compra.</p>
+        <p className="mt-4 max-w-sm text-ink-soft">
+          {mode === "senha"
+            ? "Entre com o CPF ou o e-mail do cadastro e a sua senha."
+            : forgot
+              ? "Enviamos um código para o seu e-mail. Depois de entrar, você cria uma senha nova."
+              : "Sem senha: enviamos um código para o e-mail que você usou na compra."}
+        </p>
       </div>
 
       <div>
-        {step === "email" ? (
+        <div role="tablist" aria-label="Forma de entrar" className="mb-6 grid grid-cols-2 rounded-full border border-line bg-paper-deep/60 p-1 text-sm font-semibold">
+          {([["senha", "Com senha"], ["codigo", "Com código por e-mail"]] as const).map(([m, label]) => (
+            <button
+              key={m}
+              role="tab"
+              type="button"
+              aria-selected={mode === m}
+              onClick={() => { setMode(m); setForgot(false); setError(""); }}
+              className={`min-h-11 rounded-full px-3 transition-colors ${mode === m ? "bg-emerald text-paper" : "text-ink-soft hover:text-emerald"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {mode === "senha" ? (
+          <form onSubmit={signIn} noValidate className="space-y-4">
+            <div>
+              <label htmlFor="id" className="label">CPF ou e-mail</label>
+              <input id="id" autoComplete="username" autoCapitalize="none" spellCheck={false} className="field" value={login} onChange={(e) => setLogin(e.target.value)} placeholder="000.000.000-00 ou nome@email.com" />
+            </div>
+            <div>
+              <label htmlFor="pw" className="label">Senha</label>
+              <input id="pw" type="password" autoComplete="current-password" className="field" value={password} onChange={(e) => setPassword(e.target.value)} />
+            </div>
+            {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+            <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Entrando…" : "Entrar"}</button>
+            <button
+              type="button"
+              className="w-full text-sm text-ink-soft underline underline-offset-4"
+              onClick={() => { setMode("codigo"); setForgot(true); setStep("email"); setError(""); if (login.includes("@")) setEmail(login.trim()); }}
+            >
+              Esqueci minha senha
+            </button>
+          </form>
+        ) : step === "email" ? (
           <form onSubmit={sendCode} noValidate className="space-y-4">
             <div>
               <label htmlFor="e" className="label">E-mail</label>

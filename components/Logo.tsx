@@ -30,11 +30,11 @@ export function Mark({
 export function Wordmark({ tone = "emerald", className = "" }: { tone?: "emerald" | "paper"; className?: string }) {
   const color = tone === "paper" ? "text-paper" : "text-emerald";
   return (
-    <span className={`inline-flex items-center gap-3 ${color} ${className}`}>
-      <Mark tone={tone === "paper" ? "negative" : "emerald"} className="h-9 w-9 shrink-0" />
+    <span className={`inline-flex items-center gap-2 sm:gap-3 ${color} ${className}`}>
+      <Mark tone={tone === "paper" ? "negative" : "emerald"} className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" />
       <span className="flex flex-col leading-none">
-        <span className="text-[0.6rem] tracking-[0.42em] font-medium pl-[0.1em]">INSTITUTO</span>
-        <span className="font-display text-[1.7rem] font-semibold tracking-[0.02em] -mt-0.5">AURORA</span>
+        <span className="text-[0.5rem] tracking-[0.42em] font-medium pl-[0.1em] sm:text-[0.6rem]">INSTITUTO</span>
+        <span className="font-display text-[1.4rem] font-semibold tracking-[0.02em] -mt-0.5 sm:text-[1.7rem]">AURORA</span>
       </span>
     </span>
   );

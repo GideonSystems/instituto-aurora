@@ -5,6 +5,8 @@ import { encryptNote } from "@/lib/server/ctx";
 import { feeFor } from "@/lib/payments";
 import { settings as defaults } from "@/lib/seed";
 import { maskCpf, validCpf, validEmail } from "@/lib/format";
+import { currentUser, setSessionCookie } from "@/lib/server/session";
+import { cpfHash, cpfTaken, createUser, hashPassword, upsertLogin, userByEmail, weakPassword } from "@/lib/server/auth";
 import type { Settings } from "@/lib/types";
 
 // Limite simples por IP (best effort em ambiente serverless).
@@ -26,7 +28,7 @@ export async function POST(req: Request) {
   const b = (await req.json().catch(() => null)) as {
     programSlug?: string; therapistId?: string; name?: string; email?: string; phone?: string;
     cpf?: string; method?: string; installments?: number; consent?: boolean;
-    emergencyName?: string; emergencyPhone?: string; address?: Partial<Address>;
+    emergencyName?: string; emergencyPhone?: string; address?: Partial<Address>; password?: string;
   } | null;
   if (!b) return bad("Requisição inválida.");
 
@@ -48,6 +50,11 @@ export async function POST(req: Request) {
     return bad("Endereço incompleto.");
   if (b.consent !== true) return bad("É preciso aceitar o termo de consentimento.");
   if (b.method !== "pix" && b.method !== "cartao") return bad("Forma de pagamento indisponível.");
+  const password = typeof b.password === "string" ? b.password : "";
+  if (password) {
+    const weak = weakPassword(password);
+    if (weak) return bad(weak);
+  }
   const method = b.method;
 
   const db = getDb();
@@ -73,10 +80,25 @@ export async function POST(req: Request) {
   const fee = feeFor(method, prog.price_cents, installments, s);
   const amount = prog.price_cents + fee;
 
+  // Conta de acesso: quem já está logado com este e-mail fica ligado direto; quem é novo e criou senha ganha a conta agora.
+  const cu = await currentUser();
+  let clientId: string | null = cu && cu.email.toLowerCase() === email ? cu.uid : null;
+  let account: "criada" | "existente" | null = null;
+  if (!clientId && password) {
+    if (await userByEmail(email)) account = "existente"; // não mexe na senha de conta que já existe
+    else {
+      clientId = await createUser(email, name);
+      const h = cpfHash(b.cpf!);
+      await upsertLogin(clientId, { password_hash: await hashPassword(password), cpf_hash: h && !(await cpfTaken(h)) ? h : null, email_verified: false });
+      await setSessionCookie(clientId, email);
+      account = "criada";
+    }
+  }
+
   const { data: enr, error: e1 } = await db
     .from("enrollments")
     .insert({
-      program_id: prog.id, therapist_id: th.id, client_name: name, client_email: email, phone: b.phone,
+      program_id: prog.id, therapist_id: th.id, client_id: clientId, client_name: name, client_email: email, phone: b.phone,
       cpf_masked: maskCpf(b.cpf!), cpf_encrypted: encryptNote(b.cpf!.replace(/\D/g, "")),
       emergency_name: clip(b.emergencyName, 80) || null, emergency_phone: clip(b.emergencyPhone, 20), address, status: "aguardando_pagamento", credits_total: count || 8,
       price_cents: prog.price_cents, consent_version: s.consentVersion, consent_at: new Date().toISOString(),
@@ -117,7 +139,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       paymentId: pay.id, method, amountCents: amount, installments, pixCode, expiresAt,
-      invoiceUrl: method === "cartao" ? (charge.invoiceUrl ?? null) : null, programName: prog.name, email,
+      invoiceUrl: method === "cartao" ? (charge.invoiceUrl ?? null) : null, programName: prog.name, email, account,
     });
   } catch (err) {
     await db.from("payments").update({ status: "expirado" }).eq("id", pay.id);

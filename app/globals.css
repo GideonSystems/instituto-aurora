@@ -243,7 +243,10 @@ details[open] .chev {
 /* CTA principal: pulso discreto de brilho dourado */
 .cta-pulse {
   box-shadow: 0 0 0 0 rgb(212 175 55 / 0.55);
-  animation: cta-glow 2.8s ease-out infinite;
+}
+/* Só no computador: no celular o brilho contínuo fazia a tela "piscar". */
+@media (min-width: 768px) {
+  .cta-pulse { animation: cta-glow 2.8s ease-out infinite; }
 }
 @keyframes cta-glow {
   0% { box-shadow: 0 0 0 0 rgb(212 175 55 / 0.5); }
