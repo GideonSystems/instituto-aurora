@@ -95,6 +95,7 @@ export default function Entrar() {
           </form>
         )}
 
+        {process.env.NODE_ENV !== "production" && (
         <div className="mt-10 rounded-2xl border border-dashed border-line p-5">
           <p className="text-sm font-semibold">Modo demonstração</p>
           <p className="mt-1 text-xs text-ink-soft">Contas de teste com dados locais, sem e-mail. Não passam pelo Supabase.</p>
@@ -106,6 +107,7 @@ export default function Entrar() {
             ))}
           </div>
         </div>
+        )}
       </div>
     </section>
   );

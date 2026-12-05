@@ -93,3 +93,7 @@ export const WEBHOOK_EVENTS = [
   "PAYMENT_DELETED",
   "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED",
 ] as const;
+
+/** Estorno total de uma cobrança já paga. */
+export const refundCharge = (paymentId: string) =>
+  call<{ id: string; status: string }>(`/payments/${paymentId}/refund`, { method: "POST", body: JSON.stringify({}) });

@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Menu, X } from "lucide-react";
+import { LogOut, Menu, X } from "lucide-react";
 import { Wordmark } from "./Logo";
+import { NotificationBell } from "./NotificationBell";
 import { actions, useDB } from "@/lib/store";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
@@ -46,6 +47,7 @@ export function SiteHeader() {
         <div className="flex items-center gap-2">
           {s ? (
             <>
+              <NotificationBell />
               <Link href={home} className="btn btn-primary btn-sm">
                 <span className="hidden sm:inline">{homeLabel}</span>
                 <span className="sm:hidden">{s?.role === "cliente" ? "Jornada" : s?.role === "admin" ? "Painel" : "Agenda"}</span>
@@ -55,9 +57,11 @@ export function SiteHeader() {
                   if (s.real) await supabaseBrowser().auth.signOut();
                   actions.logout();
                 }}
-                className="hidden px-3 text-sm font-medium text-ink-soft hover:text-emerald sm:block"
+                className="grid h-11 w-11 place-items-center rounded-full text-ink-soft hover:bg-paper-deep hover:text-emerald sm:w-auto sm:px-3 sm:text-sm sm:font-medium"
+                aria-label="Sair"
               >
-                Sair
+                <LogOut size={20} className="sm:hidden" aria-hidden />
+                <span className="hidden sm:inline">Sair</span>
               </button>
             </>
           ) : (

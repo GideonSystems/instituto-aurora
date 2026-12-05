@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Download, Plus, RotateCcw } from "lucide-react";
 import { Gate } from "./Gate";
+import { deriveItems } from "@/lib/notifications";
 import { iconKeys } from "./ProgramIcon";
 import { actions, apptsOf, creditsOf, useDB, useReady } from "@/lib/store";
 import { brl, uid } from "@/lib/format";
@@ -85,8 +86,22 @@ function Overview() {
   }));
   const max = Math.max(1, ...byProgram.map((x) => x.total));
 
+  const todo = deriveItems(db, now).filter((i) => i.kind === "pendencia");
   return (
     <div className="space-y-10">
+      {todo.length > 0 && (
+        <section aria-labelledby="todo" className="rounded-[28px] border border-gold/60 bg-gold-pale/40 p-6">
+          <h2 id="todo" className="text-3xl text-emerald">Pendências ({todo.length})</h2>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            {todo.slice(0, 8).map((i) => (
+              <li key={i.id} className={`rounded-xl border p-3 text-sm ${i.tone === "alerta" ? "border-danger/50 bg-[#fbeeee]" : "border-gold/40 bg-paper"}`}>
+                <p className="font-semibold text-emerald">{i.title}</p>
+                <p className="text-ink-soft">{i.text}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <Stat v={brl(revenue)} l="Receita líquida aprovada" />
         <Stat v={String(active.length)} l="Matrículas ativas" />
@@ -221,10 +236,11 @@ function Enrollments() {
             {open === e.id && (
               <form
                 className="mt-3 flex flex-wrap items-end gap-3 rounded-xl bg-paper-deep/60 p-4"
-                onSubmit={(ev) => {
+                onSubmit={async (ev) => {
                   ev.preventDefault();
                   if (!reason.trim()) return;
-                  actions.adjustCredits(e.id, delta, reason.trim(), actor);
+                  const r = await actions.adjustCredits(e.id, delta, reason.trim(), actor);
+                  if (!r.ok) return window.alert(r.error ?? "Não foi possível ajustar.");
                   setReason("");
                   setOpen(null);
                 }}
@@ -269,8 +285,8 @@ function Payments() {
               <td className="tabular pr-3 text-right">{brl(p.amountCents)}</td>
               <td className="pr-3">{p.status.replace("_", " ")}</td>
               <td>
-                {p.status === "aprovado" && <button className="btn btn-ghost btn-sm text-danger" onClick={() => confirm("Estornar este pagamento? A matrícula será cancelada.") && actions.refundPayment(p.id)}>Estornar</button>}
-                {p.status === "pendente" && <button className="btn btn-ghost btn-sm text-emerald" onClick={() => actions.renewPix(p.id)}>Reenviar cobrança</button>}
+                {p.status === "aprovado" && <button className="btn btn-ghost btn-sm text-danger" onClick={async () => { if (!confirm("Estornar este pagamento no gateway? A matrícula será cancelada e o valor devolvido ao cliente.")) return; const r = await actions.refundPayment(p.id); if (!r.ok) window.alert(r.error ?? "Não foi possível estornar."); }}>Estornar</button>}
+                {p.status === "pendente" && !db.session?.real && <button className="btn btn-ghost btn-sm text-emerald" onClick={() => actions.renewPix(p.id)}>Reenviar cobrança</button>}
               </td>
             </tr>
           ))}
@@ -566,7 +582,7 @@ function SettingsForm() {
           {num("pixDiscountPct", "Desconto no Pix (%)", "Aplicado ao preço de tabela no Pix automático.", 1)}
           {num("pixFeePct", "Taxa do Pix (%)", undefined, 0.01)}
           {num("cardFeeBasePct", "Taxa do cartão à vista (%)", undefined, 0.01)}
-          {num("cardFeePerInstallmentPct", "Acréscimo por parcela (%)", "Valores simulados até conectar o gateway.", 0.01)}
+          {num("cardFeePerInstallmentPct", "Acréscimo por parcela (%)", "Usado no cálculo do valor das parcelas do cartão.", 0.01)}
         </div>
         <div className="mt-3 space-y-1">
           {chk("passFee", "Repassar a taxa de processamento ao cliente")}
@@ -593,10 +609,10 @@ function Logs() {
     <div className="space-y-10">
       <section>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-3xl text-emerald">E-mails enviados (simulação)</h2>
-          <button className="btn btn-ghost btn-sm text-ink-soft" onClick={() => confirm("Voltar tudo para os dados de demonstração? Isso apaga o que foi criado neste navegador.") && actions.resetDemo()}>
+          <h2 className="text-3xl text-emerald">{db.session?.real ? "E-mails registrados" : "E-mails enviados (simulação)"}</h2>
+          {!db.session?.real && <button className="btn btn-ghost btn-sm text-ink-soft" onClick={() => confirm("Voltar tudo para os dados de demonstração? Isso apaga o que foi criado neste navegador.") && actions.resetDemo()}>
             <RotateCcw size={16} aria-hidden /> Restaurar demonstração
-          </button>
+          </button>}
         </div>
         <ul className="mt-4 divide-y divide-line border-y border-line text-sm">
           {db.outbox.length === 0 && <li className="py-4 text-ink-soft">Nenhum e-mail ainda.</li>}

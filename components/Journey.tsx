@@ -8,6 +8,7 @@ import { fmtShort, hoursUntil, withinFreeChange } from "@/lib/agenda";
 import { validEmail } from "@/lib/format";
 import { Scheduler } from "./Scheduler";
 import { Questions } from "./Questions";
+import { deriveItems } from "@/lib/notifications";
 import type { Appointment, Enrollment } from "@/lib/types";
 
 function useNow(ms = 30_000) {
@@ -138,6 +139,8 @@ function EnrollmentJourney({ enr, all, onPick }: { enr: Enrollment; all: Enrollm
         </div>
       </header>
 
+      <Pendencias />
+
       <div className="mt-8 grid gap-8 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="space-y-8">
           {/* Próximo encontro */}
@@ -164,7 +167,7 @@ function EnrollmentJourney({ enr, all, onPick }: { enr: Enrollment; all: Enrollm
                     <button className="btn btn-primary" disabled>
                       <Video size={18} aria-hidden /> Entrar no Meet
                     </button>
-                    <span className="text-sm text-ink-soft">O botão abre 15 minutos antes. O link também está no seu e-mail.</span>
+                    <span className="text-sm text-ink-soft">O botão abre 15 minutos antes do início.</span>
                   </div>
                 )}
               </div>
@@ -267,6 +270,26 @@ function EnrollmentJourney({ enr, all, onPick }: { enr: Enrollment; all: Enrollm
 
       {sched && <Scheduler enrollment={enr} rescheduleId={sched.reschedule} onClose={() => setSched(null)} />}
     </div>
+  );
+}
+
+function Pendencias() {
+  const db = useDB();
+  const now = useNow();
+  const pend = deriveItems(db, now).filter((i) => i.kind === "pendencia");
+  if (!pend.length) return null;
+  return (
+    <section aria-labelledby="pend" className="mt-8 rounded-[28px] border border-gold/60 bg-gold-pale/40 p-6">
+      <h2 id="pend" className="text-3xl text-emerald">Suas pendências</h2>
+      <ul className="mt-3 divide-y divide-gold/30">
+        {pend.map((i) => (
+          <li key={i.id} className="py-3 text-sm">
+            <p className="font-semibold text-emerald">{i.title}</p>
+            <p className="text-ink-soft">{i.text}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -414,11 +437,13 @@ function Partner({ enr }: { enr: Enrollment }) {
 }
 
 function Materials({ program }: { program: { sessions: { no: number; material: string }[] } }) {
+  const ready = program.sessions.filter((s) => s.material && !/a definir/i.test(s.material));
+  if (!ready.length) return null;
   return (
     <section className="rounded-2xl border border-line p-5">
       <h2 className="text-2xl text-emerald">Materiais</h2>
       <ul className="mt-3 space-y-2 text-sm">
-        {program.sessions.slice(0, 3).map((s) => (
+        {ready.map((s) => (
           <li key={s.no} className="flex items-center gap-3">
             <FileText size={16} className="shrink-0 text-gold-deep" aria-hidden />
             <span>Encontro {s.no}: {s.material}</span>

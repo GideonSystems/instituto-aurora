@@ -5,7 +5,7 @@ import { Siren, Sparkles } from "lucide-react";
 import { Gate } from "./Gate";
 import { Questions } from "./Questions";
 import { actions, apptsOf, useDB, useReady } from "@/lib/store";
-import { fmtShort } from "@/lib/agenda";
+import { fmtShort, parseLocal } from "@/lib/agenda";
 import type { DB, Enrollment } from "@/lib/types";
 
 export function TherapistPanel() {
@@ -70,8 +70,8 @@ export function TherapistPanel() {
                     <button className="btn btn-ghost btn-sm text-emerald" onClick={() => setSel(en.id)}>Ver ficha</button>
                     {a.status === "confirmado" && (
                       <>
-                        <button className="btn btn-primary btn-sm" onClick={() => actions.setAppointmentStatus(a.id, "realizado", s.name)}>Realizado</button>
-                        <button className="btn btn-ghost btn-sm text-danger" onClick={() => actions.setAppointmentStatus(a.id, "falta", s.name)}>Falta</button>
+                        <button className="btn btn-primary btn-sm" disabled={parseLocal(a.start) > new Date()} title={parseLocal(a.start) > new Date() ? "Disponível a partir do horário do encontro" : undefined} onClick={() => actions.setAppointmentStatus(a.id, "realizado", s.name)}>Realizado</button>
+                        <button className="btn btn-ghost btn-sm text-danger" disabled={parseLocal(a.start) > new Date()} onClick={() => actions.setAppointmentStatus(a.id, "falta", s.name)}>Falta</button>
                       </>
                     )}
                   </div>

@@ -68,6 +68,10 @@ export async function POST(req: Request) {
     if (!a) return bad("Encontro não encontrado.", 404);
     const acc = await enrollmentAccess(ctx, a.enrollment_id);
     if (!acc || !(acc.isTherapist || acc.isAdmin)) return bad("Sem permissão.", 403);
+    if (b.status !== "confirmado") {
+      const { data: ap } = await ctx.db.from("appointments").select("starts_at").eq("id", b.id).single();
+      if (ap && parseLocal(String(ap.starts_at).replace(" ", "T").slice(0, 16)) > brNow()) return bad("O encontro ainda não começou.", 409);
+    }
     await ctx.db.from("appointments").update({ status: b.status }).eq("id", b.id);
     await audit(ctx, "status_encontro", `${a.session_no} → ${b.status}`);
     return NextResponse.json({ ok: true });

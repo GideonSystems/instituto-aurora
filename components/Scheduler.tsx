@@ -135,10 +135,10 @@ export function Scheduler({
             <h3 className="text-4xl text-emerald">{done === "aprovacao" ? "Pedido enviado" : "Tudo confirmado"}</h3>
             <p className="mx-auto mt-3 max-w-sm text-ink-soft">
               {done === "aprovacao"
-                ? "Como a remarcação está fora do prazo, a equipe vai analisar. Você recebe a resposta por e-mail e o encontro atual continua valendo até lá."
+                ? "Como a remarcação está fora do prazo, a equipe vai analisar. Você vê a resposta na sua jornada e o encontro atual continua valendo até lá."
                 : hasLate
-                  ? "Os horários normais já estão confirmados, com o link do Meet no seu e-mail. Os horários a partir das 19h aguardam a confirmação da equipe."
-                  : "Seus horários estão confirmados. O link do Google Meet foi enviado por e-mail e está na sua jornada."}
+                  ? "Os horários normais já estão confirmados e o link do Meet está na sua jornada. Os horários a partir das 19h aguardam a confirmação da equipe."
+                  : "Seus horários estão confirmados. O link do Google Meet está na sua jornada."}
             </p>
             <button onClick={onClose} className="btn btn-primary mt-8">Voltar para a jornada</button>
           </div>

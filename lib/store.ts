@@ -312,7 +312,8 @@ export const actions = {
       pay.externalId = charge.externalId;
     });
   },
-  refundPayment(paymentId: string) {
+  async refundPayment(paymentId: string): Promise<ActResult> {
+    if (isReal()) return remote("/api/admin", { op: "refund", paymentId }) as Promise<ActResult>;
     mutate((d) => {
       const pay = d.payments.find((p) => p.id === paymentId);
       if (!pay) return;
@@ -321,6 +322,7 @@ export const actions = {
       if (en) en.status = "cancelada";
       audit(d, d.session?.name ?? "admin", "estorno", `${pay.externalId} · ${pay.amountCents / 100}`);
     });
+    return { ok: true };
   },
 
   /* ——————————————————— Agenda ——————————————————— */
@@ -519,13 +521,15 @@ export const actions = {
   },
 
   /* ——————————————————— Admin ——————————————————— */
-  adjustCredits(enrollmentId: string, delta: number, reason: string, actor: string) {
+  async adjustCredits(enrollmentId: string, delta: number, reason: string, actor: string): Promise<ActResult> {
+    if (isReal()) return remote("/api/admin", { op: "credits", enrollmentId, delta, reason }) as Promise<ActResult>;
     mutate((d) => {
       const en = d.enrollments.find((e) => e.id === enrollmentId);
       if (!en) return;
       en.creditAdjust += delta;
       audit(d, actor, "ajuste_creditos", `${en.clientName}: ${delta > 0 ? "+" : ""}${delta} · ${reason}`);
     });
+    return { ok: true };
   },
   async saveProgram(p: Program): Promise<Result> {
     load();

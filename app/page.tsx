@@ -9,7 +9,7 @@ const steps = [
   { t: "Escolha o programa", d: "Leia para quem é, os objetivos e o tema de cada um dos 8 encontros.", icon: Sparkles },
   { t: "Pague no próprio app", d: "Pix com desconto ou cartão em até 12x. Sem enviar comprovante.", icon: CreditCard },
   { t: "Agende quando quiser", d: "Os 8 encontros são liberados na hora. Você vê a agenda real e escolhe os horários.", icon: CalendarCheck },
-  { t: "Receba o link do Meet", d: "A confirmação é imediata, com o link por e-mail e um lembrete 1 hora antes.", icon: Video },
+  { t: "Receba o link do Meet", d: "A confirmação é imediata. O link fica na sua jornada e você recebe um lembrete na véspera.", icon: Video },
 ];
 
 export default function Home() {

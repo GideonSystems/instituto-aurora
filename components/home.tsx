@@ -109,7 +109,7 @@ const faqs = [
   },
   {
     q: "Como recebo o link da sessão?",
-    a: "Ao confirmar cada encontro, o link do Google Meet chega por e-mail e fica na sua jornada, com um botão para entrar. Enviamos lembretes 24 horas e 1 hora antes.",
+    a: "Ao confirmar cada encontro, o link do Google Meet fica na sua jornada, com um botão para entrar, e também avisamos você. Enviamos um lembrete na véspera do encontro.",
   },
   {
     q: "Posso remarcar ou cancelar?",
