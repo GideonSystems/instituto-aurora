@@ -642,10 +642,11 @@ function WhatsAppConnect() {
   useEffect(() => { refresh(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- só ao abrir
   useEffect(() => {
     if (st.state !== "connecting") return;
-    const t = setInterval(() => call("status").then((j) => { if (j.state === "open") setSt(j); }).catch(() => {}), 4000);
+    // O QR Code do WhatsApp vence a cada ~20s: a cada consulta, troca pelo mais novo.
+    const t = setInterval(() => call("status").then((j) => { if (j.state === "open" || j.qr) setSt(j); }).catch(() => {}), 4000);
     return () => clearInterval(t);
   }, [st.state]);
-  const label: Record<string, string> = { open: "Conectado", connecting: "Aguardando leitura do QR Code", close: "Desconectado", sem_instancia: "Ainda não conectado", fora_do_ar: "Serviço fora do ar", desligado: "Não configurado no servidor", externo: "Z-API (gerenciado no painel da Z-API)" };
+  const label: Record<string, string> = { open: "Conectado", connecting: "Aguardando leitura do QR Code", close: "Desconectado", sem_instancia: "Ainda não conectado", falhou: "A conexão expirou: clique em Conectar de novo", fora_do_ar: "Serviço fora do ar", desligado: "Não configurado no servidor", externo: "Z-API (gerenciado no painel da Z-API)" };
   return (
     <div className="mt-5 rounded-2xl border border-line p-5">
       <p className="flex items-center gap-2 font-semibold text-emerald"><MessageCircle size={18} aria-hidden /> WhatsApp do Instituto</p>
@@ -658,7 +659,7 @@ function WhatsAppConnect() {
         </div>
       )}
       <div className="mt-4 flex flex-wrap gap-2">
-        {st.state !== "open" && st.provider === "evolution" && (
+        {st.state !== "open" && (st.provider === "waha" || st.provider === "evolution") && (
           <button type="button" className="btn btn-primary btn-sm" onClick={() => call("connect").then((j) => setSt({ ...st, ...j })).catch((e) => setMsg(e.message))}>Conectar com QR Code</button>
         )}
         {st.state === "open" && (
