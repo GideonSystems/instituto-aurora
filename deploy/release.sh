@@ -4,7 +4,6 @@ set -euo pipefail
 cd /opt/aurora
 git pull --ff-only
 npm ci
-set -a; . ./.env; set +a
 node scripts/migrate.mjs
 npm run build
 pm2 describe aurora >/dev/null 2>&1 && pm2 reload aurora --update-env || pm2 start ecosystem.config.cjs

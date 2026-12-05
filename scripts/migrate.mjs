@@ -1,6 +1,8 @@
 // Aplica db/bootstrap.sql e supabase/migrations/*.sql no DATABASE_URL, uma vez cada. Uso: node scripts/migrate.mjs
 import { readFileSync, readdirSync } from "node:fs";
 import pg from "pg";
+import nextEnv from "@next/env";
+nextEnv.loadEnvConfig(process.cwd());
 
 const url = process.env.DATABASE_URL;
 if (!url) { console.error("DATABASE_URL ausente"); process.exit(1); }
