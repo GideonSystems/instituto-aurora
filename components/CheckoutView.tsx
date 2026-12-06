@@ -12,7 +12,8 @@ import type { PaymentMethod } from "@/lib/types";
 import { Turnstile, TURNSTILE_SITE_KEY } from "./Turnstile";
 import { CheckoutSkeleton } from "./Skeleton";
 
-interface Charge {
+export interface Charge {
+  kind?: "cobranca";
   paymentId: string; method: "pix" | "cartao"; amountCents: number; installments: number;
   pixCode: string | null; expiresAt: string | null; programName: string; email: string; account?: "criada" | "existente" | null;
   monthlyCents?: number; publicKey?: string | null;
@@ -479,7 +480,7 @@ function CardBrick({ charge, onSent }: { charge: Charge; onSent: () => void }) {
   );
 }
 
-function PaymentStep({ charge, onDone, onRetry }: { charge: Charge; onDone: () => void; onRetry: () => void }) {
+export function PaymentStep({ charge, onDone, onRetry }: { charge: Charge; onDone: () => void; onRetry: () => void }) {
   const [status, setStatus] = useState("pendente");
   const [left, setLeft] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
@@ -513,6 +514,16 @@ function PaymentStep({ charge, onDone, onRetry }: { charge: Charge; onDone: () =
   const ss = left === null ? "--" : String(left % 60).padStart(2, "0");
   const expired = status === "expirado" || (charge.method === "pix" && left === 0);
 
+  if (status === "aprovado" && charge.kind === "cobranca") {
+    return (
+      <section className="mx-auto max-w-xl px-5 py-20 text-center">
+        <CheckCircle2 size={56} className="mx-auto text-ok" strokeWidth={1.3} aria-hidden />
+        <h1 className="mt-6 text-5xl text-emerald">Pagamento confirmado</h1>
+        <p className="mt-4 text-ink-soft">Recebemos o seu pagamento. Obrigado! Você também recebe a confirmação por e-mail.</p>
+        <button onClick={onDone} className="btn btn-primary mt-8">Ir para a minha jornada</button>
+      </section>
+    );
+  }
   if (status === "aprovado") {
     return (
       <section className="mx-auto max-w-xl px-5 py-20 text-center">
@@ -574,10 +585,16 @@ function PaymentStep({ charge, onDone, onRetry }: { charge: Charge; onDone: () =
       {charge.method === "cartao" && (
         <>
           <h1 className="text-[2.6rem] text-emerald md:text-5xl">Pagamento com cartão</h1>
+          {charge.installments === 0 ? (
+            <p className="mt-4 text-ink-soft">
+              Assinatura mensal de <strong className="tabular">{brl(charge.amountCents)}</strong>, cobrada uma vez por mês no seu cartão, até você ou sua psicanalista cancelarem.
+            </p>
+          ) : (
           <p className="mt-4 text-ink-soft">
             Assinatura mensal, sem juros: <strong className="tabular">{charge.installments}x de {brl(charge.monthlyCents ?? charge.amountCents)}</strong>, uma cobrança por mês no seu cartão
             (total {brl(charge.amountCents)}). Ela termina sozinha depois da última mensalidade.
           </p>
+          )}
           {status === "expirado" ? (
             <div className="mt-8 rounded-2xl border border-line bg-paper-deep/60 p-6">
               <p className="font-semibold">O cartão não foi aprovado.</p>

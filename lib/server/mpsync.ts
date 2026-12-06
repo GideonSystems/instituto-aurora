@@ -13,8 +13,8 @@ import {
  * - cada mensalidade é contada uma vez (webhook_events), mas a liberação da matrícula não depende disso.
  */
 type DB = ReturnType<typeof getDb>;
-export interface Pay { id: string; enrollment_id: string; status: string; method: string; installments: number; external_id: string | null; gateway?: string; created_at?: string }
-const COLS = "id, enrollment_id, status, method, installments, external_id, gateway, created_at";
+export interface Pay { id: string; enrollment_id: string; status: string; method: string; installments: number; external_id: string | null; gateway?: string; created_at?: string; kind?: string; credits?: number }
+const COLS = "id, enrollment_id, status, method, installments, external_id, gateway, created_at, kind, credits";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ACTOR = "mercado pago";
 
@@ -86,9 +86,14 @@ async function applyCharge(db: DB, pay: Pay, mpPaymentId: number, status: string
     const { count } = await db.from("webhook_events").select("id", { count: "exact", head: true })
       .eq("payment_id", pay.id).eq("event", "mp_mensalidade_aprovada");
     const n = count ?? 1;
+    // Assinatura de atendimento: cada mensalidade seguinte libera mais consultas (a 1ª foi liberada na ativação).
+    if (pay.kind === "cobranca" && pay.installments === 0 && n > 1) {
+      const { data: en } = await db.from("enrollments").select("credit_adjust, status").eq("id", pay.enrollment_id).single();
+      if (en) await db.from("enrollments").update({ credit_adjust: (en.credit_adjust ?? 0) + (pay.credits ?? 1), ...(en.status === "concluida" ? { status: "ativa" } : {}) }).eq("id", pay.enrollment_id);
+    }
     await db.from("audit_log").insert({ actor: ACTOR, action: "mensalidade_aprovada", detail: `${n}/${pay.installments} · pagamento ${mpPaymentId} · ${pay.enrollment_id}` });
     // Última mensalidade paga: encerra a assinatura para nunca cobrar a mais.
-    if (n >= pay.installments && pay.external_id) {
+    if (pay.installments > 0 && n >= pay.installments && pay.external_id) {
       await cancelSubscription(pay.external_id).catch((e) => console.error("mp encerrar assinatura", e));
     }
   } else if (status === "rejected") {
@@ -107,6 +112,18 @@ async function activate(db: DB, pay: Pay, what: string) {
   const { data: won } = await db.from("payments").update({ status: "aprovado" }).eq("id", pay.id).eq("status", "pendente").select("id");
   if (!won?.length) return; // já estava aprovado (ou estornado/expirado): nada a fazer
   pay.status = "aprovado";
+  if (pay.kind === "cobranca") {
+    // Cobrança avulsa: não mexe na matrícula, só avisa que o pagamento foi recebido.
+    const { data: en } = await db.from("enrollments").select("client_email, credit_adjust, status").eq("id", pay.enrollment_id).single();
+    // Libera as consultas combinadas pela psicanalista (por pagamento, ou por mês na assinatura; a 1ª mensalidade entra aqui).
+    if (en) {
+      await db.from("enrollments").update({ credit_adjust: (en.credit_adjust ?? 0) + (pay.credits ?? 1), ...(en.status === "concluida" ? { status: "ativa" } : {}) }).eq("id", pay.enrollment_id);
+    }
+    const { data: pr } = await db.from("payments").select("amount_cents").eq("id", pay.id).single();
+    if (en) await sendMail(db, en.client_email, "Pagamento recebido", `Recebemos o seu pagamento${pr ? ` de R$ ${(pr.amount_cents / 100).toFixed(2).replace(".", ",")}` : ""}. ${pay.installments === 0 ? "Sua assinatura mensal está ativa e libera ${pay.credits ?? 1} consulta(s) por mês." : "Você já pode agendar a sua consulta pela sua jornada."} Obrigado!`);
+    await db.from("audit_log").insert({ actor: ACTOR, action: "cobranca_paga", detail: `${what} · ${pay.enrollment_id}` });
+    return;
+  }
   const { data: enr } = await db.from("enrollments").update({ status: "ativa" }).eq("id", pay.enrollment_id).select("client_email, program_id, credits_total").single();
   if (enr) {
     const { data: prog } = await db.from("programs").select("name").eq("id", enr.program_id).single();
@@ -117,6 +134,7 @@ async function activate(db: DB, pay: Pay, what: string) {
 
 async function cancel(db: DB, pay: Pay, what: string) {
   await db.from("payments").update({ status: "estornado" }).eq("id", pay.id);
+  if (pay.kind === "cobranca") { await db.from("audit_log").insert({ actor: ACTOR, action: "cobranca_estornada", detail: `${what} · ${pay.enrollment_id}` }); return; }
   await db.from("enrollments").update({ status: "cancelada" }).eq("id", pay.enrollment_id);
   await db.from("audit_log").insert({ actor: ACTOR, action: "estorno", detail: `${what} · ${pay.enrollment_id}` });
 }

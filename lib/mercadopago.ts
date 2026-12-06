@@ -106,7 +106,7 @@ export interface MPPreapproval {
   next_payment_date?: string;
 }
 
-/** Assinatura mensal no cartão: `times` cobranças de `monthlyCents`, a primeira já agora. */
+/** Assinatura mensal no cartão: `times` cobranças (0 = sem fim) de `monthlyCents`, a primeira já agora. */
 export function createSubscription(p: {
   monthlyCents: number; times: number; reason: string; externalReference: string; payerEmail: string; cardToken: string; backUrl: string;
 }) {
@@ -114,6 +114,7 @@ export function createSubscription(p: {
   const end = new Date(start);
   end.setMonth(end.getMonth() + p.times - 1);
   end.setDate(end.getDate() + 15); // folga: cobre a última parcela sem abrir espaço para uma a mais
+  const ongoing = p.times <= 0; // 0 = assinatura mensal sem data final (até ser cancelada)
   return call<MPPreapproval>("/preapproval", {
     method: "POST",
     // Um cartão recusado pode ser trocado por outro: a chave muda junto com o token.
@@ -131,7 +132,7 @@ export function createSubscription(p: {
         transaction_amount: reais(p.monthlyCents),
         currency_id: "BRL",
         start_date: brDate(start),
-        end_date: brDate(end.getTime()),
+        ...(ongoing ? {} : { end_date: brDate(end.getTime()) }),
       },
     }),
   });

@@ -99,6 +99,12 @@ export interface Enrollment {
   creditsTotal: number;
   creditAdjust: number;
   priceCents: number;
+  /** Valor combinado com este cliente (definido pela psicanalista ou administração). */
+  agreedPriceCents?: number | null;
+  /** avulsa = cobrança única por link; mensal = assinatura mensal no cartão, até ser cancelada. */
+  /** Consultas liberadas a cada pagamento (avulsa) ou a cada mês (assinatura). */
+  agreedCredits?: number;
+  agreedMode?: "avulsa" | "mensal";
   paymentId: string;
   consentVersion: string;
   consentAt: string;
@@ -138,6 +144,7 @@ export interface Payment {
   feeCents: number;
   installments: number;
   status: PaymentStatus;
+  kind?: "programa" | "cobranca";
   externalId: string;
   pixCode?: string;
   createdAt: string;

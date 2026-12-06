@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   }
 
   if (b?.op === "refund") {
-    const { data: p } = await db.from("payments").select("id, status, external_id, enrollment_id, amount_cents, gateway, method").eq("id", String(b.paymentId)).maybeSingle();
+    const { data: p } = await db.from("payments").select("id, status, external_id, enrollment_id, amount_cents, gateway, method, kind").eq("id", String(b.paymentId)).maybeSingle();
     if (!p) return bad("Pagamento não encontrado.", 404);
     if (p.status !== "aprovado") return bad("Só é possível estornar pagamentos aprovados.", 409);
     try {
@@ -42,7 +42,7 @@ export async function POST(req: Request) {
       return bad(`O gateway recusou o estorno: ${msg}`, 502);
     }
     await db.from("payments").update({ status: "estornado" }).eq("id", p.id);
-    await db.from("enrollments").update({ status: "cancelada" }).eq("id", p.enrollment_id);
+    if (p.kind !== "cobranca") await db.from("enrollments").update({ status: "cancelada" }).eq("id", p.enrollment_id);
     await db.from("audit_log").insert({ actor: ctx.name, action: "estorno", detail: `${p.external_id} · R$ ${(p.amount_cents / 100).toFixed(2)}` });
     return NextResponse.json({ ok: true });
   }

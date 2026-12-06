@@ -6,7 +6,7 @@ import { baseDB } from "./seed";
 import { demoData } from "./demo";
 import { gateway, feeFor } from "./payments";
 import { creditsAvailable, localISO, newMeetUrl, parseLocal, withinFreeChange } from "./agenda";
-import { hasRisk, uid } from "./format";
+import { brl, hasRisk, uid } from "./format";
 import { writeHolidays, writeProgram, writeSettings, writeTherapist, writeTrack, type Catalog } from "./catalog";
 import type {
   Appointment,
@@ -579,6 +579,24 @@ export const actions = {
       en.creditAdjust += delta;
       audit(d, actor, "ajuste_creditos", `${en.clientName}: ${delta > 0 ? "+" : ""}${delta} · ${reason}`);
     });
+    return { ok: true };
+  },
+  /** Valor combinado com o cliente (psicanalista da matrícula ou administração). null = sem valor. */
+  async setAgreedPrice(enrollmentId: string, cents: number | null, mode: "avulsa" | "mensal" = "avulsa", credits = 1): Promise<ActResult> {
+    if (isReal()) return remote("/api/cobranca", { op: "valor", enrollmentId, cents, mode, credits }) as Promise<ActResult>;
+    mutate((d) => {
+      const en = d.enrollments.find((e) => e.id === enrollmentId);
+      if (!en) return;
+      en.agreedPriceCents = cents;
+      en.agreedMode = cents === null ? "avulsa" : mode;
+      en.agreedCredits = credits;
+      audit(d, d.session?.name ?? "equipe", "valor_combinado", `${en.clientName}: ${cents === null ? "sem valor" : brl(cents)}`);
+    });
+    return { ok: true };
+  },
+  /** Envia o link de pagamento ao cliente por e-mail. */
+  async sendPaymentLink(enrollmentId: string): Promise<ActResult> {
+    if (isReal()) return remote("/api/cobranca", { op: "enviar", enrollmentId }) as Promise<ActResult>;
     return { ok: true };
   },
   async saveProgram(p: Program): Promise<Result> {

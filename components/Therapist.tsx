@@ -17,6 +17,7 @@ import { actions, apptsOf, useDB, useReady } from "@/lib/store";
 import { addDays, dateKey, fmtShort, hoursUntil, parseLocal, startOfDay } from "@/lib/agenda";
 import type { Appointment, DB, Enrollment } from "@/lib/types";
 import { PanelSkeleton } from "./Skeleton";
+import { ValorCombinado } from "./ValorCombinado";
 
 /* ———————————————————————— Endereços: /terapeuta (hoje) e /terapeuta/paciente/<id> ———————————————————————— */
 
@@ -647,6 +648,7 @@ function Data({ en }: { en: Enrollment }) {
         <div><dt className="text-xs text-ink-soft">Matrícula em</dt><dd className="tabular font-medium">{new Date(en.createdAt).toLocaleDateString("pt-BR")}</dd></div>
         {en.partner && <div><dt className="text-xs text-ink-soft">Parceiro(a)</dt><dd className="font-medium">{en.partner.name} ({en.partner.status})</dd></div>}
       </dl>
+      <ValorCombinado en={en} />
       {db.session?.real ? <Anamnese enrollmentId={en.id} mode="equipe" /> : <Empty>A ficha de anamnese aparece aqui na conta real.</Empty>}
     </div>
   );

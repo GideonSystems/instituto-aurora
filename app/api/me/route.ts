@@ -67,13 +67,13 @@ export async function GET() {
         id: e.id, programId: slug.get(e.program_id) ?? "", therapistId: tshort.get(e.therapist_id) ?? "",
         clientName: e.client_name, clientEmail: e.client_email, phone: e.phone ?? "", cpfMasked: e.cpf_masked ?? "",
         partner: e.partner_email ? { name: e.partner_name ?? "", email: e.partner_email, status: e.partner_status ?? "convidado" } : undefined,
-        status: e.status, creditsTotal: e.credits_total, creditAdjust: e.credit_adjust, priceCents: e.price_cents,
+        status: e.status, creditsTotal: e.credits_total, creditAdjust: e.credit_adjust, priceCents: e.price_cents, agreedPriceCents: e.agreed_price_cents ?? null, agreedMode: e.agreed_mode ?? "avulsa", agreedCredits: e.agreed_credits ?? 1,
         paymentId: pays[0]?.id ?? "", consentVersion: e.consent_version, consentAt: e.consent_at, createdAt: e.created_at,
       };
     }),
     payments: ((pay.data ?? []) as Record<string, any>[]).map((p) => ({
       id: p.id, enrollmentId: p.enrollment_id, gateway: p.gateway, method: p.method, amountCents: p.amount_cents, feeCents: p.fee_cents,
-      installments: p.installments, status: p.status, externalId: p.external_id ?? "", pixCode: p.pix_code ?? undefined, createdAt: p.created_at, expiresAt: p.expires_at ?? undefined,
+      installments: p.installments, status: p.status, kind: p.kind ?? "programa", externalId: p.external_id ?? "", pixCode: p.pix_code ?? undefined, createdAt: p.created_at, expiresAt: p.expires_at ?? undefined,
     })),
     appointments: [
       ...((apt.data ?? []) as Record<string, any>[]).map((a) => ({

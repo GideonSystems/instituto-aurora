@@ -10,7 +10,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const { id } = await ctx.params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "id inválido" }, { status: 400 });
   const db = getDb();
-  const cols = "id, enrollment_id, status, method, installments, external_id, gateway, created_at";
+  const cols = "id, enrollment_id, status, method, installments, external_id, gateway, created_at, kind, credits";
   const { data } = await db.from("payments").select(cols).eq("id", id).maybeSingle();
   if (!data) return NextResponse.json({ error: "não encontrado" }, { status: 404 });
   const pay = data as unknown as Pay;

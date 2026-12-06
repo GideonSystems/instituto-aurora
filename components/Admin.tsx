@@ -18,6 +18,7 @@ import { addDays, dateKey, fmtShort, parseLocal, startOfDay } from "@/lib/agenda
 import type { Appointment, Approval, DB, Enrollment, Payment, Program, Settings, Therapist, Track } from "@/lib/types";
 import { readMeet, writeMeet } from "@/lib/catalog";
 import { PanelSkeleton } from "./Skeleton";
+import { ValorCombinado } from "./ValorCombinado";
 
 /* ———————————————————————— Estrutura: menu lateral + barra do topo ———————————————————————— */
 
@@ -920,6 +921,8 @@ function EnrollmentDrawer({ e, onClose }: { e: Enrollment; onClose: () => void }
             <div><dt className="text-xs text-ink-soft">Matrícula em</dt><dd className="tabular font-medium">{new Date(e.createdAt).toLocaleDateString("pt-BR")}</dd></div>
             <div><dt className="text-xs text-ink-soft">CPF</dt><dd className="tabular font-medium">{e.cpfMasked || "—"}</dd></div>
           </dl>
+
+          <ValorCombinado en={e} />
 
           <div className="flex flex-wrap gap-2">
             {phone && <a className="btn btn-ghost btn-sm text-emerald" href={`https://wa.me/55${phone}`} target="_blank" rel="noopener"><MessageCircle size={15} aria-hidden /> WhatsApp</a>}

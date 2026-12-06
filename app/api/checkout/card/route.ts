@@ -29,11 +29,11 @@ export async function POST(req: Request) {
   if (limited(ip) || limited(paymentId)) return bad("Muitas tentativas. Aguarde alguns minutos.", 429);
 
   const db = getDb();
-  const { data: pay } = await db.from("payments").select("id, enrollment_id, method, status, amount_cents, installments, external_id").eq("id", paymentId).maybeSingle();
+  const { data: pay } = await db.from("payments").select("id, enrollment_id, method, status, amount_cents, installments, external_id, kind").eq("id", paymentId).maybeSingle();
   if (!pay || pay.method !== "cartao") return bad("Pagamento não encontrado.", 404);
   if (pay.status !== "pendente" || pay.external_id) return bad("Este pagamento já foi enviado. Aguarde a confirmação.", 409);
   const { data: enr } = await db.from("enrollments").select("client_email, program_id, status").eq("id", pay.enrollment_id).single();
-  if (!enr || enr.status !== "aguardando_pagamento") return bad("Matrícula indisponível.", 409);
+  if (!enr || (pay.kind !== "cobranca" && enr.status !== "aguardando_pagamento")) return bad("Matrícula indisponível.", 409);
   const { data: prog } = await db.from("programs").select("name").eq("id", enr.program_id).single();
 
   const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
     const sub = await createSubscription({
       monthlyCents: monthlyCents(pay.amount_cents, pay.installments),
       times: pay.installments,
-      reason: `Instituto Aurora — ${prog?.name ?? "Programa"} (${pay.installments}x)`,
+      reason: pay.kind === "cobranca" ? (pay.installments === 0 ? "Instituto Aurora — Atendimento mensal" : "Instituto Aurora — Atendimento") : `Instituto Aurora — ${prog?.name ?? "Programa"} (${pay.installments}x)`,
       externalReference: pay.id,
       payerEmail: enr.client_email,
       cardToken: token,
