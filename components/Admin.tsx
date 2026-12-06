@@ -100,7 +100,7 @@ export function Admin() {
             <button className="grid h-11 w-11 place-items-center rounded-xl text-emerald hover:bg-paper-deep lg:hidden" aria-label="Abrir menu" onClick={() => setMenu(true)}>
               <Menu size={22} aria-hidden />
             </button>
-            <h1 className="min-w-0 truncate whitespace-nowrap font-display text-[1.6rem] leading-none text-emerald md:text-[1.9rem]">{current.label}</h1>
+            <h1 className="min-w-0 flex-1 truncate whitespace-nowrap font-display text-[1.4rem] leading-tight text-emerald sm:flex-none md:text-[1.9rem]">{current.label}</h1>
             <div className="ml-auto flex items-center gap-2">
               <NotificationBell />
               <ClientSearch onPick={openEnrollment} />
@@ -212,31 +212,53 @@ function ClientSearch({ onPick }: { onPick: (id: string) => void }) {
     addEventListener("mousedown", h);
     return () => removeEventListener("mousedown", h);
   }, []);
-  const pick = (id: string) => { onPick(id); setQ(""); setOpen(false); };
+  // No celular a busca é uma lupa; tocada, ocupa o cabeçalho inteiro.
+  const [wide, setWide] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const close = () => { setWide(false); setOpen(false); setQ(""); };
+  const pick = (id: string) => { onPick(id); setQ(""); setOpen(false); setWide(false); };
   return (
     <div ref={box} className="relative">
-      <label htmlFor="busca-cliente" className="sr-only">Buscar cliente</label>
-      <Search size={17} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
-      <input
-        id="busca-cliente" type="search" autoComplete="off" placeholder="Buscar cliente"
-        role="combobox" aria-expanded={open && hits.length > 0} aria-controls="busca-cliente-lista" aria-autocomplete="list"
-        className="h-11 w-36 rounded-full border border-line bg-paper pl-9 pr-4 text-sm outline-none transition-[width,border-color] focus:w-64 focus:border-emerald-lift sm:w-56 sm:focus:w-80"
-        value={q}
-        onChange={(e) => { setQ(e.target.value); setOpen(true); setHi(0); }}
-        onFocus={() => setOpen(true)}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => Math.min(h + 1, hits.length - 1)); }
-          if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
-          if (e.key === "Enter" && hits[hi]) { e.preventDefault(); pick(hits[hi].id); }
-          if (e.key === "Escape") setOpen(false);
-        }}
-      />
+      <button
+        type="button"
+        className={`grid h-11 w-11 place-items-center rounded-full border border-line text-emerald sm:hidden ${wide ? "invisible" : ""}`}
+        aria-label="Buscar cliente"
+        onClick={() => { setWide(true); requestAnimationFrame(() => input.current?.focus()); }}
+      >
+        <Search size={19} aria-hidden />
+      </button>
+      <div className={wide ? "fixed inset-x-0 top-0 z-40 flex h-16 items-center gap-2 border-b border-line bg-paper px-3" : "hidden sm:block"}>
+        <div className="relative flex-1">
+          <label htmlFor="busca-cliente" className="sr-only">Buscar cliente</label>
+          <Search size={17} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
+          <input
+            ref={input}
+            id="busca-cliente" type="search" autoComplete="off" placeholder="Buscar cliente"
+            role="combobox" aria-expanded={open && hits.length > 0} aria-controls="busca-cliente-lista" aria-autocomplete="list"
+            className="h-11 w-full rounded-full border border-line bg-paper pl-9 pr-4 text-base outline-none transition-[width,border-color] focus:border-emerald-lift sm:w-56 sm:text-sm sm:focus:w-80"
+            value={q}
+            onChange={(e) => { setQ(e.target.value); setOpen(true); setHi(0); }}
+            onFocus={() => setOpen(true)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => Math.min(h + 1, hits.length - 1)); }
+              if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
+              if (e.key === "Enter" && hits[hi]) { e.preventDefault(); pick(hits[hi].id); }
+              if (e.key === "Escape") { if (wide) close(); else setOpen(false); }
+            }}
+          />
+        </div>
+        {wide && (
+          <button type="button" className="min-h-11 px-2 text-sm font-semibold text-emerald" onClick={close}>
+            Cancelar
+          </button>
+        )}
+      </div>
       {open && term.length >= 2 && (
-        <ul id="busca-cliente-lista" role="listbox" className="absolute right-0 top-12 z-40 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-line bg-paper py-1 shadow-[0_18px_40px_-12px_rgba(6,28,22,.35)]">
+        <ul id="busca-cliente-lista" role="listbox" className={`${wide ? "fixed inset-x-3 top-[4.25rem]" : "absolute right-0 top-12 w-[22rem]"} z-40 max-h-[70dvh] overflow-y-auto rounded-2xl border border-line bg-paper py-1 shadow-[0_18px_40px_-12px_rgba(6,28,22,.35)]`}>
           {hits.length === 0 && <li className="px-4 py-3 text-sm text-ink-soft">Nenhuma matrícula com esse nome ou e-mail.</li>}
           {hits.map((e, i) => (
             <li key={e.id} role="option" aria-selected={i === hi}>
-              <button className={`flex w-full items-center gap-3 px-4 py-2.5 text-left ${i === hi ? "bg-paper-deep" : "hover:bg-paper-deep/60"}`} onMouseEnter={() => setHi(i)} onClick={() => pick(e.id)}>
+              <button className={`flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left ${i === hi ? "bg-paper-deep" : "hover:bg-paper-deep/60"}`} onMouseEnter={() => setHi(i)} onClick={() => pick(e.id)}>
                 <Initials name={e.clientName} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{e.clientName}</span>
@@ -365,7 +387,7 @@ function Overview({ go, openEnrollment }: { go: (s: SectionId) => void; openEnro
         <Panel title="Receita líquida por mês" action={<span className="text-xs text-ink-soft">últimos 6 meses</span>}>
           <RevenueBars months={m.months} />
         </Panel>
-        <Panel title="Programas" action={<button className="text-sm font-semibold text-emerald hover:underline" onClick={() => go("programas")}>Gerenciar</button>}>
+        <Panel title="Programas" action={<button className="-my-2 min-h-11 px-2 text-sm font-semibold text-emerald hover:underline" onClick={() => go("programas")}>Gerenciar</button>}>
           <ul className="space-y-3.5">
             {m.byProgram.map((x) => (
               <li key={x.id}>
@@ -438,9 +460,9 @@ function metrics(db: DB, now: Date) {
 
 function Kpi({ label, value, note, tone }: { label: string; value: string; note: string; tone?: "up" | "down" }) {
   return (
-    <div className="bg-paper px-5 py-4">
+    <div className="min-w-0 bg-paper px-4 py-4 sm:px-5">
       <dt className="text-xs font-medium text-ink-soft">{label}</dt>
-      <dd className="tabular mt-1.5 text-[1.55rem] font-semibold leading-tight tracking-tight text-emerald">{value}</dd>
+      <dd className="tabular mt-1.5 break-words text-[1.3rem] font-semibold sm:text-[1.55rem] leading-tight tracking-tight text-emerald">{value}</dd>
       <dd className={`mt-1 text-xs ${tone === "up" ? "text-ok" : tone === "down" ? "text-danger" : "text-ink-soft"}`}>{note}</dd>
     </div>
   );
@@ -454,7 +476,7 @@ function RevenueBars({ months }: { months: { k: string; label: string; v: number
       <div className="flex h-44 items-end gap-3" role="img" aria-label={`Receita líquida dos últimos 6 meses: ${months.map((m) => `${m.label} ${brl(m.v)}`).join(", ")}`}>
         {months.map((m) => (
           <div key={m.k} className="flex h-full flex-1 flex-col justify-end">
-            <span className="tabular mb-1 text-center text-[0.68rem] text-ink-soft">{m.v ? brl(m.v).replace(",00", "") : ""}</span>
+            <span className="tabular mb-1 text-center text-[0.72rem] text-ink-soft">{m.v ? brl(m.v).replace(",00", "") : ""}</span>
             <span className={`block min-h-[3px] rounded-t-lg ${m.current ? "bg-gold" : "bg-emerald-lift/85"}`} style={{ height: `${(m.v / max) * 100}%` }} />
           </div>
         ))}
@@ -637,14 +659,14 @@ function AgendaView({ openEnrollment }: { openEnrollment: (id: string) => void }
                 const e = enr(a.enrollmentId);
                 return (
                   <li key={a.id}>
-                    <button onClick={() => openEnrollment(a.enrollmentId)} className="grid w-full grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left hover:bg-paper-deep/50 sm:grid-cols-[4rem_minmax(0,1.4fr)_minmax(0,1fr)_auto]">
+                    <button onClick={() => openEnrollment(a.enrollmentId)} className="grid w-full grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 px-4 py-3 text-left hover:bg-paper-deep/50 sm:grid-cols-[4rem_minmax(0,1.4fr)_minmax(0,1fr)_auto]">
                       <span className="tabular font-semibold text-emerald">{hhmm(a.start)}</span>
                       <span className="min-w-0">
                         <span className="block truncate font-medium">{e?.clientName ?? "Cliente"}</span>
                         <span className="block truncate text-xs text-ink-soft">{prog(e)} · encontro {a.sessionNo}</span>
                       </span>
                       <span className="hidden min-w-0 truncate text-sm text-ink-soft sm:block">{th(a.therapistId)?.name}</span>
-                      <span className="flex items-center gap-2">
+                      <span className="col-start-2 flex items-center gap-2 sm:col-start-auto">
                         {a.meetUrl && a.status === "confirmado" && <Video size={16} className="text-emerald-lift" aria-label="Com link do Meet" />}
                         <StatusChip kind="apt" status={a.status} />
                       </span>
@@ -1069,8 +1091,36 @@ function Payments({ openEnrollment }: { openEnrollment: (id: string) => void }) 
         </div>
       </div>
 
+      {list.length > 0 && (
+        // Celular: um cartão por pagamento, sem tabela para rolar de lado.
+        <ul className="divide-y divide-line overflow-hidden rounded-[20px] border border-line bg-white/55 sm:hidden">
+          {page.items.map((p) => (
+            <li key={p.id} className="px-4 py-3.5">
+              <div className="flex items-start justify-between gap-3">
+                <button className="min-h-11 min-w-0 text-left" onClick={() => openEnrollment(p.enrollmentId)}>
+                  <span className="block truncate font-semibold text-ink">{nameOf.get(p.enrollmentId) ?? "—"}</span>
+                  <span className="block text-sm text-ink-soft">
+                    {new Date(p.createdAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })} · {p.method === "cartao" ? "Cartão" : p.method === "pix" ? "Pix" : "Pix direto"}
+                    {p.installments > 1 && ` · ${p.installments}x`}
+                  </span>
+                </button>
+                <span className="text-right">
+                  <span className="tabular block font-semibold text-emerald">{brl(p.amountCents)}</span>
+                  <span className="tabular block text-xs text-ink-soft">líquido {brl(net(p))}</span>
+                </span>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <StatusChip kind="pay" status={p.status} />
+                {p.status === "aprovado" && <button className="btn btn-ghost btn-sm text-danger" disabled={busy === p.id} onClick={() => refund(p)}>{busy === p.id ? "Estornando…" : "Estornar"}</button>}
+                {p.status === "pendente" && !db.session?.real && <button className="btn btn-ghost btn-sm text-emerald" onClick={() => actions.renewPix(p.id)}>Reenviar cobrança</button>}
+              </div>
+              {p.externalId && <span className="tabular mt-1 block text-xs text-ink-soft">MP {p.externalId.replace(/^mp-?/, "")}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
       {list.length === 0 ? <Empty>{db.payments.length === 0 ? "Nenhum pagamento ainda." : "Nenhum pagamento com esses filtros."}</Empty> : (
-        <div className="overflow-x-auto rounded-[20px] border border-line bg-white/55">
+        <div className="hidden overflow-x-auto rounded-[20px] border border-line bg-white/55 sm:block">
           <table className="w-full min-w-[44rem] text-left text-sm">
             <thead className="border-b border-line bg-paper-deep/50 text-xs text-ink-soft">
               <tr>
@@ -1399,7 +1449,7 @@ function ProgramEditor({ initial, onClose }: { initial: Program; onClose: (msg?:
         </button>
       </fieldset>
       {err && <p role="alert" className="text-sm text-danger">{err}</p>}
-      <div className="sticky bottom-0 -mx-5 flex gap-3 border-t border-line bg-paper/95 px-5 py-4 backdrop-blur">
+      <div className="sticky bottom-0 -mx-4 flex gap-3 border-t border-line bg-paper/95 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:-mx-8 md:px-8 backdrop-blur">
         <button className="btn btn-primary" disabled={busy || !dirty}>{busy ? "Salvando…" : "Salvar programa"}</button>
         <button type="button" className="btn btn-ghost text-ink-soft" onClick={() => (!dirty || confirm("Descartar as alterações?")) && onClose()}>Cancelar</button>
       </div>

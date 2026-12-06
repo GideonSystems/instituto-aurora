@@ -7,6 +7,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { WhatsAppFloat } from "@/components/WhatsAppFloat";
 import { RegisterSW } from "@/components/RegisterSW";
+import { InstallHint } from "@/components/InstallHint";
 import { AuthSync } from "@/components/AuthSync";
 import { WebVitals } from "@/components/WebVitals";
 import { CookieConsent } from "@/components/CookieConsent";
@@ -36,11 +37,19 @@ export const metadata: Metadata = {
     "Programas terapêuticos de 8 encontros, on-line, com psicanalistas. Escolha, pague e agende sem depender de ninguém. Desperte uma nova versão de si.",
   applicationName: "Instituto Aurora",
   appleWebApp: { capable: true, title: "Aurora", statusBarStyle: "default" },
-  icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  // O iPhone não aceita SVG na tela de início: sem o PNG ele desenha só a letra "A".
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0A2E25",
+  themeColor: "#21533d",
+  viewportFit: "cover",
   width: "device-width",
   initialScale: 1,
 };
@@ -84,6 +93,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <SiteChrome>
             <SiteFooter />
           </SiteChrome>
+        </Suspense>
+        <Suspense fallback={null}>
+          <InstallHint />
         </Suspense>
         <RegisterSW />
         <AuthSync />

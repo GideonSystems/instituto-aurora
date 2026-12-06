@@ -166,7 +166,7 @@ export function Scheduler({
                     >
                       <span className="text-xs">{d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")}</span>
                       <span className="tabular font-display text-2xl leading-none">{d.getDate()}</span>
-                      <span className="text-[0.65rem]">{d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span>
+                      <span className="text-[0.75rem]">{d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span>
                       {hasPick && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-gold" aria-label="Com horário escolhido" />}
                     </button>
                   );
@@ -196,8 +196,8 @@ export function Scheduler({
                       } ${full && !sel && ok ? "opacity-50" : ""}`}
                     >
                       <span className="font-semibold">{String(s.hour).padStart(2, "0")}:00</span>
-                      {s.state === "aprovacao" && !sel && <span className="text-[0.65rem] leading-none text-gold-deep">precisa de aprovação</span>}
-                      {s.state === "ocupado" && !sel && <span className="text-[0.65rem] leading-none no-underline">ocupado</span>}
+                      {s.state === "aprovacao" && !sel && <span className="text-[0.75rem] leading-none text-gold-deep">precisa de aprovação</span>}
+                      {s.state === "ocupado" && !sel && <span className="text-[0.75rem] leading-none no-underline">ocupado</span>}
                     </button>
                   );
                 })}

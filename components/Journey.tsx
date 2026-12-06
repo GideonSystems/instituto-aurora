@@ -207,7 +207,7 @@ function EnrollmentJourney({ enr }: { enr: Enrollment }) {
             <Materials program={program} />
             <section className="flex gap-3 rounded-[20px] bg-paper-deep/70 p-5 text-sm text-ink-soft">
               <Phone size={18} className="mt-0.5 shrink-0 text-emerald" aria-hidden />
-              <p><span className="font-semibold text-ink">Precisa de apoio agora?</span> O CVV atende 24 horas, de graça, no <a className="font-semibold text-emerald underline underline-offset-4" href="tel:188">188</a>.</p>
+              <p><span className="font-semibold text-ink">Precisa de apoio agora?</span> O CVV atende 24 horas, de graça, no <a className="-my-2 inline-block px-1 py-2 font-semibold text-emerald underline underline-offset-4" href="tel:188">188</a>.</p>
             </section>
           </div>
         </div>

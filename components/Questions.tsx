@@ -76,7 +76,7 @@ export function Questions({ enrollmentId, memberEmail, as, therapistName }: { en
         {err && <p role="alert" className="text-sm text-danger">{err}</p>}
         {risk && (
           <p role="status" className="rounded-xl bg-gold-pale px-4 py-3 text-sm text-gold-deep">
-            O que você escreveu é importante e sua psicanalista foi avisada. Se estiver em risco agora, ligue para o CVV no <a className="font-semibold underline" href="tel:188">188</a> (24 horas, gratuito).
+            O que você escreveu é importante e sua psicanalista foi avisada. Se estiver em risco agora, ligue para o CVV no <a className="-my-2 inline-block px-1 py-2 font-semibold underline" href="tel:188">188</a> (24 horas, gratuito).
           </p>
         )}
         <button className="btn btn-primary btn-sm" disabled={busy || !text.trim()}>

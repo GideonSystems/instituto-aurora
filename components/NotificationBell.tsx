@@ -67,7 +67,7 @@ export function NotificationBell() {
         {count > 0 && <span className="absolute right-1 top-1 grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1 text-[0.7rem] font-bold text-emerald">{count > 9 ? "9+" : count}</span>}
       </button>
       {open && (
-        <div role="dialog" aria-label="Notificações" className="absolute right-0 top-12 z-50 max-h-[75dvh] w-[22rem] overflow-y-auto max-w-[calc(100vw-2rem)] rounded-3xl border border-line bg-paper p-4 shadow-[0_20px_60px_-15px_rgba(10,46,37,0.4)]">
+        <div role="dialog" aria-label="Notificações" className="fixed inset-x-3 top-[4.5rem] z-50 max-h-[75dvh] overflow-y-auto rounded-3xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[22rem] border border-line bg-paper p-4 shadow-[0_20px_60px_-15px_rgba(10,46,37,0.4)]">
           <div className="flex items-center justify-between">
             <p className="font-display text-2xl text-emerald">Notificações</p>
             {unseen.length > 0 && <button onClick={markAll} className="text-xs font-semibold text-emerald underline underline-offset-4">Marcar como lidas</button>}

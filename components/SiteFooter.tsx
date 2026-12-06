@@ -29,7 +29,7 @@ export function SiteFooter() {
             Fale conosco: <a href="https://wa.me/5521971932210" target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald underline underline-offset-4">WhatsApp (21) 97193-2210</a>
           </p>
           <p className="mt-3">
-            Em crise ou em risco imediato? Ligue para o CVV, <a href="tel:188" className="font-semibold text-emerald underline underline-offset-4">188</a>, 24 horas, gratuito.
+            Em crise ou em risco imediato? Ligue para o CVV, <a href="tel:188" className="-my-2 inline-block px-1 py-2 font-semibold text-emerald underline underline-offset-4">188</a>, 24 horas, gratuito.
           </p>
         </div>
       </div>
