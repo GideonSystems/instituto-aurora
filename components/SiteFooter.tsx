@@ -13,14 +13,14 @@ export function SiteFooter() {
           </div>
           <p className="mt-4 max-w-xs font-display text-xl italic text-gold-deep">Desperte uma nova versão de si.</p>
         </div>
-        <nav aria-label="Rodapé" className="flex flex-col gap-2 text-sm">
-          <Link href="/#programas" className="hover:text-emerald">Programas terapêuticos</Link>
-          <Link href="/#como-funciona" className="hover:text-emerald">Como funciona</Link>
-          <Link href="/#psicanalistas" className="hover:text-emerald">Psicanalistas</Link>
-          <Link href="/entrar" className="hover:text-emerald">Área do cliente</Link>
-          <Link href="/privacidade" className="hover:text-emerald">Política de Privacidade</Link>
-          <Link href="/termos" className="hover:text-emerald">Termos de Uso</Link>
-          <Link href="/cookies" className="hover:text-emerald">Política de Cookies</Link>
+        <nav aria-label="Rodapé" className="flex flex-col text-sm">
+          <Link href="/#programas" className="inline-flex min-h-10 items-center hover:text-emerald">Programas terapêuticos</Link>
+          <Link href="/#como-funciona" className="inline-flex min-h-10 items-center hover:text-emerald">Como funciona</Link>
+          <Link href="/#psicanalistas" className="inline-flex min-h-10 items-center hover:text-emerald">Psicanalistas</Link>
+          <Link href="/entrar" className="inline-flex min-h-10 items-center hover:text-emerald">Área do cliente</Link>
+          <Link href="/privacidade" className="inline-flex min-h-10 items-center hover:text-emerald">Política de Privacidade</Link>
+          <Link href="/termos" className="inline-flex min-h-10 items-center hover:text-emerald">Termos de Uso</Link>
+          <Link href="/cookies" className="inline-flex min-h-10 items-center hover:text-emerald">Política de Cookies</Link>
           <CookieLink />
         </nav>
         <div className="text-sm leading-relaxed">

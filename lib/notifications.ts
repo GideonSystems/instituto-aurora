@@ -33,7 +33,7 @@ export function deriveItems(db: DB, now: Date): Item[] {
       const unscheduled = prog.sessions.filter((x) => !live.some((a) => a.sessionNo === x.no)).length;
       const credits = creditsOf(db, e);
       if (unscheduled > 0 && credits > 0)
-        items.push({ id: `sched:${e.id}:${unscheduled}`, kind: "pendencia", title: `Agendar ${Math.min(unscheduled, credits)} encontro(s)`, text: `${progName(e.programId)}: você tem créditos esperando horário.`, href: "/jornada" });
+        items.push({ id: `sched:${e.id}:${unscheduled}`, kind: "pendencia", title: Math.min(unscheduled, credits) === 1 ? "Agendar 1 encontro" : `Agendar ${Math.min(unscheduled, credits)} encontros`, text: `${progName(e.programId)}: você tem créditos esperando horário.`, href: "/jornada" });
       const weekAgo = now.getTime() - 7 * 864e5;
       const mine = db.checkins.filter((c) => c.enrollmentId === e.id && c.authorEmail === s.email);
       const started = live.some((a) => ["confirmado", "realizado", "aguardando_aprovacao"].includes(a.status));

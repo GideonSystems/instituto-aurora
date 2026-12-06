@@ -28,18 +28,18 @@ export function ProgramView({ slug }: { slug: string }) {
 
   return (
     <>
-      <section className="text-paper" style={{ background: track.accent }}>
+      <section className="border-b border-line/70 text-ink" style={{ background: `linear-gradient(180deg, color-mix(in srgb, ${track.accent} 16%, #eef6e8) 0%, #f6faf1 100%)` }}>
         <div className="mx-auto max-w-6xl px-5 pb-14 pt-8 md:pb-20">
-          <Link href="/#programas" className="inline-flex min-h-11 items-center gap-2 text-sm text-paper/80 hover:text-paper">
+          <Link href="/#programas" className="inline-flex min-h-11 items-center gap-2 text-sm text-ink-soft hover:text-emerald">
             <ArrowLeft size={16} aria-hidden /> {track.name}
           </Link>
           <div className="mt-6 flex items-start gap-5">
-            <span className="hidden h-20 w-20 shrink-0 place-items-center rounded-full bg-paper/12 ring-1 ring-paper/30 sm:grid">
+            <span className="hidden h-20 w-20 shrink-0 place-items-center rounded-full bg-white/70 ring-1 ring-line sm:grid" style={{ color: track.accent }}>
               <ProgramIcon name={p.icon} size={38} />
             </span>
             <div>
-              <h1 className="text-[3.2rem] md:text-[5rem]">{p.name}</h1>
-              <p className="mt-5 max-w-2xl font-display text-[1.7rem] leading-snug text-paper/90">{p.tagline}</p>
+              <h1 className="text-[2.8rem] leading-[1.05] text-emerald md:text-[5rem]">{p.name}</h1>
+              <p className="mt-4 max-w-2xl font-display text-[1.5rem] leading-snug text-ink-soft md:text-[1.7rem]">{p.tagline}</p>
             </div>
           </div>
         </div>

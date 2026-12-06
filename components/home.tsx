@@ -104,7 +104,7 @@ function TherapistCard({ t }: { t: Therapist }) {
           {(open ? paras : paras.slice(0, 1)).map((p, i) => <p key={i}>{p}</p>)}
         </div>
         {paras.length > 1 && (
-          <button className="mt-2 text-sm font-semibold text-emerald underline underline-offset-4" aria-expanded={open} aria-controls={`bio-${t.id}`} onClick={() => setOpen(!open)}>
+          <button className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-emerald underline underline-offset-4" aria-expanded={open} aria-controls={`bio-${t.id}`} onClick={() => setOpen(!open)}>
             {open ? "Mostrar menos" : "Ler bio completa"}
           </button>
         )}
@@ -116,11 +116,11 @@ function TherapistCard({ t }: { t: Therapist }) {
         {!!t.credentials?.length && (
           <div className="mt-5 border-t border-line pt-4">
             <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.18em] text-gold-deep"><Award size={14} aria-hidden /> CERTIFICADOS</p>
-            <ul className="mt-2 space-y-2 text-sm">
+            <ul className="mt-1 text-sm">
               {t.credentials.map((c) => (
-                <li key={c.title}>
+                <li key={c.title} className="py-1.5">
                   {c.file ? (
-                    <a href={c.file} target="_blank" rel="noopener noreferrer" className="underline decoration-emerald/30 underline-offset-4 hover:decoration-emerald">{c.title}</a>
+                    <a href={c.file} target="_blank" rel="noopener noreferrer" className="inline-block py-1 underline decoration-emerald/30 underline-offset-4 hover:decoration-emerald">{c.title}</a>
                   ) : c.title}
                   <span className="block text-xs text-ink-soft">{c.org} · {c.year}</span>
                 </li>

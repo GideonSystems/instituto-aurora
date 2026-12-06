@@ -164,25 +164,25 @@ function EnrollmentJourney({ enr }: { enr: Enrollment }) {
       {/* Abertura: o caminho dos encontros desenhado como o arco do sol nascendo */}
       <section
         aria-labelledby="jr-title"
-        className="relative overflow-hidden text-paper"
-        style={{ background: `radial-gradient(120% 70% at 50% 108%, #d4af37 0%, ${track?.accent ?? "#1b5a49"} 30%, #0a2e25 62%, #061c16 100%)` }}
+        className="relative overflow-hidden border-b border-line/70 text-ink"
+        style={{ background: "radial-gradient(110% 62% at 50% 112%, #f7e7a6 0%, #f3edc8 22%, #dcebd5 52%, #eaf4e2 76%, #f6faf1 100%)" }}
       >
         <div className="mx-auto max-w-6xl px-5 pb-8 pt-8 sm:px-6 md:pt-12">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-paper/75">{hello}, {first}.</p>
-              <h1 id="jr-title" className="mt-1 text-[2.6rem] leading-[1.05] md:text-6xl">{program.name}</h1>
-              <p className="mt-2 text-sm text-paper/75">{track?.name ? `${track.name} · ` : ""}com {therapist.name}</p>
+              <p className="text-ink-soft">{hello}, {first}.</p>
+              <h1 id="jr-title" className="mt-1 text-[2.4rem] leading-[1.05] text-emerald md:text-6xl">{program.name}</h1>
+              <p className="mt-2 text-sm text-ink-soft">{track?.name ? `${track.name} · ` : ""}com {therapist.name}</p>
             </div>
             <div className="flex gap-6 sm:text-right">
               <div>
-                <p className="tabular font-display text-4xl leading-none text-gold">{credits}</p>
-                <p className="mt-1 text-xs text-paper/70">crédito{credits === 1 ? "" : "s"} para agendar</p>
+                <p className="tabular font-display text-4xl leading-none text-gold-deep">{credits}</p>
+                <p className="mt-1 text-sm text-ink-soft">crédito{credits === 1 ? "" : "s"} para agendar</p>
               </div>
             </div>
           </div>
           {!avulso && <SunArc program={program} activeOf={activeOf} done={done} />}
-          <p className={`${avulso ? "mt-4" : "-mt-2"} text-center text-sm text-paper/85`}>
+          <p className={`${avulso ? "mt-4" : "-mt-2"} text-center text-[0.95rem] text-ink`}>
             {avulso ? (credits > 0 ? `Você tem ${credits} consulta${credits === 1 ? "" : "s"} liberada${credits === 1 ? "" : "s"}. Cada agendamento usa 1 crédito.` : "Você não tem consultas liberadas no momento. Fale com a sua psicanalista.") : finished ? "Você concluiu todos os encontros. Que bom ter caminhado até aqui." : done === 0 ? "Sua jornada começa no primeiro encontro." : `Faltam ${program.sessions.length - done} encontro${program.sessions.length - done === 1 ? "" : "s"} para completar a jornada.`}
           </p>
         </div>
@@ -240,14 +240,14 @@ function SunArc({ program, activeOf, done }: { program: Program; activeOf: (no: 
           </radialGradient>
         </defs>
         {/* horizonte */}
-        <line x1="0" y1={cy} x2={W} y2={cy} stroke="#f8f6f0" strokeOpacity="0.18" />
+        <line x1="0" y1={cy} x2={W} y2={cy} stroke="#21533d" strokeOpacity="0.14" />
         {/* caminho inteiro e caminho percorrido */}
-        <path d={arc(p0, pEnd)} fill="none" stroke="#f8f6f0" strokeOpacity="0.28" strokeWidth="2" strokeDasharray="2 7" strokeLinecap="round" />
-        {done > 1 && <path d={arc(p0, pSun)} pathLength={1} className="arc-draw" fill="none" stroke="#d4af37" strokeWidth="3" strokeLinecap="round" />}
+        <path d={arc(p0, pEnd)} fill="none" stroke="#2f6b4f" strokeOpacity="0.35" strokeWidth="2.5" strokeDasharray="2 8" strokeLinecap="round" />
+        {done > 1 && <path d={arc(p0, pSun)} pathLength={1} className="arc-draw" fill="none" stroke="#c39a24" strokeWidth="4" strokeLinecap="round" />}
         {/* o sol */}
         <g className="sun-rise" style={{ transformOrigin: `${pSun.x}px ${pSun.y}px`, transformBox: "view-box" }}>
           <circle cx={pSun.x} cy={pSun.y} r="54" fill="url(#sun-glow)" />
-          <circle cx={pSun.x} cy={pSun.y} r="15" fill="#f5ebc6" />
+          <circle cx={pSun.x} cy={pSun.y} r="17" fill="#f0c84a" stroke="#fff6d6" strokeWidth="3" />
         </g>
         {program.sessions.map((s, i) => {
           const p = pt(ang(i));
@@ -257,13 +257,13 @@ function SunArc({ program, activeOf, done }: { program: Program; activeOf: (no: 
           return (
             <g key={s.no}>
               <title>{`Encontro ${s.no}: ${s.theme}${isDone ? " (realizado)" : booked ? " (agendado)" : ""}`}</title>
-              <circle cx={p.x} cy={p.y} r="15" fill={isDone ? "#d4af37" : booked ? "#0a2e25" : "#061c16"} stroke={isDone ? "#f5ebc6" : booked ? "#d4af37" : "#f8f6f0"} strokeOpacity={isDone || booked ? 1 : 0.35} strokeWidth="2" />
-              <text x={p.x} y={p.y + 5} textAnchor="middle" fontSize="14" fontWeight="600" fill={isDone ? "#061c16" : booked ? "#f5ebc6" : "#f8f6f0"} fillOpacity={isDone || booked ? 1 : 0.6} fontFamily="var(--font-montserrat)">{s.no}</text>
+              <circle cx={p.x} cy={p.y} r="21" fill={isDone ? "#d4af37" : booked ? "#21533d" : "#f6faf1"} stroke={isDone ? "#a8841c" : booked ? "#d4af37" : "#9fbf8f"} strokeWidth="2.5" />
+              <text x={p.x} y={p.y + 7} textAnchor="middle" fontSize="20" fontWeight="700" fill={isDone ? "#1c3a2d" : booked ? "#f7efcf" : "#476053"} fontFamily="var(--font-montserrat)">{s.no}</text>
             </g>
           );
         })}
-        <text x={cx} y={cy - 62} textAnchor="middle" fill="#f8f6f0" fontFamily="var(--font-cormorant)" fontSize="76" className="tabular">{done}<tspan fontSize="34" fillOpacity="0.7"> de {n}</tspan></text>
-        <text x={cx} y={cy - 30} textAnchor="middle" fill="#f8f6f0" fillOpacity="0.75" fontSize="14" fontFamily="var(--font-montserrat)">encontros realizados</text>
+        <text x={cx} y={cy - 70} textAnchor="middle" fill="#21533d" fontFamily="var(--font-cormorant)" fontSize="84" className="tabular">{done}<tspan fontSize="38" fill="#476053"> de {n}</tspan></text>
+        <text x={cx} y={cy - 30} textAnchor="middle" fill="#476053" fontSize="24" fontFamily="var(--font-montserrat)">encontros realizados</text>
       </svg>
     </div>
   );
@@ -328,7 +328,7 @@ function NextMeeting({ next, program, therapist, credits, now, onSchedule, onRes
             <span className="text-sm text-ink-soft">O botão abre 15 minutos antes do início.</span>
           </div>
         )}
-        <button className="mt-3 text-sm font-semibold text-emerald underline-offset-4 hover:underline" onClick={() => onReschedule(next.id)}>Remarcar este encontro</button>
+        <button className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-emerald underline-offset-4 hover:underline" onClick={() => onReschedule(next.id)}>Remarcar este encontro</button>
       </div>
     </section>
   );
@@ -509,7 +509,7 @@ function Checkins({ enr, sessionNo }: { enr: Enrollment; sessionNo: number }) {
                 const on = mood === i + 1;
                 const Icon = m.icon;
                 return (
-                  <label key={m.label} className={`flex min-h-[5.5rem] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border px-1 text-center text-[0.72rem] leading-tight transition-all has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gold ${on ? "-translate-y-0.5 border-emerald bg-emerald text-paper shadow-[0_10px_24px_-12px_rgba(6,28,22,.7)]" : "border-line bg-[#fffdf8] hover:border-emerald-lift"}`}>
+                  <label key={m.label} className={`flex min-h-[5.5rem] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border px-1 text-center text-[0.8rem] leading-tight transition-all has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gold ${on ? "-translate-y-0.5 border-emerald bg-emerald text-paper shadow-[0_10px_24px_-12px_rgba(6,28,22,.7)]" : "border-line bg-[#fffdf8] hover:border-emerald-lift"}`}>
                     <input type="radio" name="mood" className="sr-only" checked={on} onChange={() => setMood((i + 1) as 1)} />
                     <Icon size={28} strokeWidth={1.6} aria-hidden style={{ color: on ? "#f5ebc6" : m.color }} />
                     {m.label}
