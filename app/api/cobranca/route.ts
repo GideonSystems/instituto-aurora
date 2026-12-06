@@ -193,14 +193,17 @@ ${site}/pagar/${acc.e.id}`);
     const isAdmin = ctx.role === "admin";
     const therapistId = isAdmin ? String(b.therapistId ?? ctx.therapistRowId ?? "") : ctx.therapistRowId;
     if (!therapistId || (!isAdmin && !ctx.therapistRowId)) return bad("Escolha a psicanalista do atendimento.", 403);
-    const { data: th } = await ctx.db.from("therapists").select("id").eq("id", therapistId).maybeSingle();
+    // No painel a psicanalista vem pelo nome curto; internamente é o código (uuid). Aceita os dois.
+    const { data: th } = UUID.test(therapistId)
+      ? await ctx.db.from("therapists").select("id").eq("id", therapistId).maybeSingle()
+      : await ctx.db.from("therapists").select("id").ilike("short", therapistId).maybeSingle();
     if (!th) return bad("Psicanalista não encontrada.");
     const cents = Math.round(Number(b.cents));
     if (!Number.isFinite(cents) || cents < MIN || cents > MAX) return bad("Informe um valor entre R$ 5,00 e R$ 20.000,00.");
     const credits = Math.round(Number(b.credits ?? 1));
     if (!Number.isFinite(credits) || credits < 1 || credits > 30) return bad("Informe de 1 a 30 consultas.");
     const mode = b.mode === "mensal" ? "mensal" : "avulsa";
-    const { data: row, error } = await ctx.db.from("enrollment_invites").insert({ therapist_id: therapistId, created_by: ctx.name, agreed_price_cents: cents, agreed_mode: mode, agreed_credits: credits }).select("id").single();
+    const { data: row, error } = await ctx.db.from("enrollment_invites").insert({ therapist_id: th.id, created_by: ctx.name, agreed_price_cents: cents, agreed_mode: mode, agreed_credits: credits }).select("id").single();
     if (error || !row) return bad("Não foi possível criar o link.", 500);
     await ctx.db.from("audit_log").insert({ actor: ctx.name, action: "link_matricula_criado", detail: `R$ ${(cents / 100).toFixed(2).replace(".", ",")} · ${mode} · ${credits} consulta(s)` });
     return NextResponse.json({ ok: true, id: row.id });
