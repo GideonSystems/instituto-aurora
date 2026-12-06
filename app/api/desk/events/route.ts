@@ -7,8 +7,8 @@ import { pgPool } from "@/lib/server/db";
  *
  * Dados de saúde nunca saem daqui: a notificação aparece na tela bloqueada do celular, então
  * diz só QUEM e O QUÊ ("Mensagem de Ana na jornada"), nunca o conteúdo da mensagem ou do registro.
+ * A rota lê o cabeçalho da requisição, então nunca é guardada em cache.
  */
-export const dynamic = "force-dynamic";
 
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "https://centralaurora.com.br").replace(/\/$/, "");
 const UUID = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\s*$/i;
