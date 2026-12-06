@@ -4,21 +4,26 @@
    Esmeralda #0A2E25 · Dourado #D4AF37 · Off-white #F8F6F0 (confirmar off-white com o designer:
    no manual o RGB/CMYK dele está copiado do dourado). */
 @theme inline {
-  --color-paper: #f8f6f0;
-  --color-paper-deep: #efebdf;
-  --color-ink: #12231d;
-  --color-ink-soft: #4a5e56;
-  --color-line: #dad5c5;
+  /* Paleta suave: folhas e névoa, com o dourado do sol como único acento quente. */
+  --color-paper: #f6faf1;
+  --color-paper-deep: #e8f1e0;
+  --color-ink: #1c3a2d;
+  --color-ink-soft: #476053;
+  --color-line: #cddfc2;
 
-  --color-emerald-deep: #061c16;
-  --color-emerald: #0a2e25;
-  --color-emerald-mid: #114638;
-  --color-emerald-lift: #1b5a49;
-  --color-emerald-soft: #dce8e2;
+  --color-emerald-deep: #1b4533;
+  --color-emerald: #21533d;
+  --color-emerald-mid: #2f6b4f;
+  --color-emerald-lift: #3b7d5d;
+  --color-emerald-soft: #dcebd5;
+
+  --color-leaf: #9ccf85;
+  --color-leaf-2: #b4dca5;
+  --color-mist: #dbecd1;
 
   --color-gold: #d4af37;
   --color-gold-deep: #7d6314;
-  --color-gold-pale: #f5ebc6;
+  --color-gold-pale: #f7efcf;
 
   --color-danger: #9b2c2c;
   --color-ok: #1f6b4a;
@@ -31,7 +36,7 @@
 
 :root {
   color-scheme: light;
-  --track-1: #1b5a49;
+  --track-1: #3b7d5d;
   --track-2: #8a6a12;
   --track-3: #6b4a2b;
 }
@@ -65,7 +70,7 @@ p {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-gold);
+  outline: 2px solid var(--color-emerald-mid);
   outline-offset: 3px;
   border-radius: 4px;
 }
@@ -135,14 +140,14 @@ p {
   width: 100%;
   min-height: 48px;
   padding: 0.7rem 0.9rem;
-  background: #fffdf8;
+  background: #fcfef9;
   border: 1px solid var(--color-line);
   border-radius: 10px;
   font-size: 1rem;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 .field:hover {
-  border-color: #b9b29a;
+  border-color: #9fbf91;
 }
 .field:focus {
   outline: none;
@@ -162,7 +167,10 @@ p {
   color: var(--color-ink-soft);
 }
 
-/* ——— Hero: o amanhecer ——— */
+/* ——— Hero: o amanhecer, em folhas ——— */
+.hero-sky {
+  background: linear-gradient(180deg, #e6f3dc 0%, #f1f8ea 42%, #f9f6df 100%);
+}
 @keyframes dawn {
   from {
     transform: translate(-50%, 38%);
@@ -185,18 +193,18 @@ p {
 }
 .dawn-sun {
   position: absolute;
-  left: 50%;
-  bottom: -46%;
-  width: min(120vw, 1100px);
+  left: 72%;
+  bottom: -52%;
+  width: min(110vw, 980px);
   aspect-ratio: 1;
   border-radius: 50%;
   background: radial-gradient(
     circle at 50% 50%,
-    #f1d874 0%,
-    var(--color-gold) 22%,
-    rgba(212, 175, 55, 0.42) 42%,
-    rgba(212, 175, 55, 0.12) 58%,
-    transparent 70%
+    #fdf1bd 0%,
+    rgba(243, 212, 106, 0.8) 24%,
+    rgba(243, 212, 106, 0.32) 44%,
+    rgba(243, 212, 106, 0.09) 60%,
+    transparent 72%
   );
   transform: translate(-50%, 0);
   animation: dawn 3.2s var(--ease-out-soft) both;

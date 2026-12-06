@@ -9,7 +9,7 @@ export function Mark({
   tone?: "emerald" | "gold" | "paper" | "duo" | "negative";
   title?: string;
 }) {
-  const body = tone === "gold" ? "#D4AF37" : tone === "paper" || tone === "negative" ? "#F8F6F0" : "#0A2E25";
+  const body = tone === "gold" ? "#D4AF37" : tone === "paper" || tone === "negative" ? "#F8F6F0" : "#21533D";
   const leaf = tone === "duo" || tone === "negative" ? "#D4AF37" : body;
   return (
     <svg

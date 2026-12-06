@@ -90,39 +90,39 @@ function TherapistCard({ t }: { t: Therapist }) {
   const [open, setOpen] = useState(false);
   const paras = t.bio.split(/\n\s*\n/).filter(Boolean);
   return (
-    <article className="flex flex-col gap-5 rounded-[28px] bg-emerald p-6 text-paper sm:flex-row md:p-8">
+    <article className="flex flex-col gap-5 rounded-[28px] border border-line bg-emerald-soft p-6 text-ink sm:flex-row md:p-8">
       <div
-        className="grid h-20 w-20 shrink-0 place-items-center rounded-full border border-gold/60 bg-emerald-mid font-display text-4xl text-gold"
+        className="grid h-20 w-20 shrink-0 place-items-center rounded-full border border-gold-deep/40 bg-white font-display text-4xl text-emerald"
         aria-hidden
       >
         {t.short[0]}
       </div>
       <div className="min-w-0">
-        <h3 className="text-[1.7rem] leading-tight">{t.name}</h3>
-        {t.title && <p className="mt-1 text-xs tracking-wide text-gold">{t.title}</p>}
-        <div id={`bio-${t.id}`} className="mt-3 space-y-3 text-sm leading-relaxed text-paper/80">
+        <h3 className="text-[1.7rem] leading-tight text-emerald">{t.name}</h3>
+        {t.title && <p className="mt-1 text-xs tracking-wide text-gold-deep">{t.title}</p>}
+        <div id={`bio-${t.id}`} className="mt-3 space-y-3 text-sm leading-relaxed text-ink-soft">
           {(open ? paras : paras.slice(0, 1)).map((p, i) => <p key={i}>{p}</p>)}
         </div>
         {paras.length > 1 && (
-          <button className="mt-2 text-sm font-semibold text-gold underline underline-offset-4" aria-expanded={open} aria-controls={`bio-${t.id}`} onClick={() => setOpen(!open)}>
+          <button className="mt-2 text-sm font-semibold text-emerald underline underline-offset-4" aria-expanded={open} aria-controls={`bio-${t.id}`} onClick={() => setOpen(!open)}>
             {open ? "Mostrar menos" : "Ler bio completa"}
           </button>
         )}
         <ul className="mt-4 flex flex-wrap gap-2">
           {t.focus.map((f) => (
-            <li key={f} className="rounded-full border border-paper/25 px-3 py-1 text-xs text-paper/85">{f}</li>
+            <li key={f} className="rounded-full border border-emerald/25 bg-white/60 px-3 py-1 text-xs text-ink-soft">{f}</li>
           ))}
         </ul>
         {!!t.credentials?.length && (
-          <div className="mt-5 border-t border-paper/15 pt-4">
-            <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.18em] text-gold"><Award size={14} aria-hidden /> CERTIFICADOS</p>
+          <div className="mt-5 border-t border-line pt-4">
+            <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.18em] text-gold-deep"><Award size={14} aria-hidden /> CERTIFICADOS</p>
             <ul className="mt-2 space-y-2 text-sm">
               {t.credentials.map((c) => (
                 <li key={c.title}>
                   {c.file ? (
-                    <a href={c.file} target="_blank" rel="noopener noreferrer" className="underline decoration-paper/30 underline-offset-4 hover:decoration-gold">{c.title}</a>
+                    <a href={c.file} target="_blank" rel="noopener noreferrer" className="underline decoration-emerald/30 underline-offset-4 hover:decoration-emerald">{c.title}</a>
                   ) : c.title}
-                  <span className="block text-xs text-paper/60">{c.org} · {c.year}</span>
+                  <span className="block text-xs text-ink-soft">{c.org} · {c.year}</span>
                 </li>
               ))}
             </ul>
