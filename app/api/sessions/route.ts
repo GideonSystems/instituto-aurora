@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- linhas do banco sem tipos gerados; validadas campo a campo */
 import { NextResponse } from "next/server";
 import { decryptNote, encryptNote, enrollmentAccess, getCtx } from "@/lib/server/ctx";
-import { buildDocs, deliver, generateProntuario } from "@/lib/server/prontuario";
+import { aiEnabled, buildDocs, deliver, generateProntuario } from "@/lib/server/prontuario";
 
 export const maxDuration = 300;
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
@@ -115,7 +115,9 @@ export async function POST(req: Request) {
     const { data: rec } = await db.from("session_records").select("id").eq("appointment_id", a.id).single();
     await db.from("audit_log").insert({ actor: ctx.name, action: "registro_encontro", detail: `${a.session_no} · ${a.id}` });
     if (!pr) {
-      return NextResponse.json({ ok: true, ai: false, recordId: rec?.id, notice: "Transcrição salva. A IA ainda não está configurada (ANTHROPIC_API_KEY): escreva os resumos e use “Enviar por WhatsApp”." });
+      return NextResponse.json({ ok: true, ai: false, recordId: rec?.id, notice: aiEnabled()
+        ? "Transcrição salva, mas a IA não conseguiu gerar o resumo agora. Escreva os resumos ou tente de novo mais tarde."
+        : "Transcrição salva. A IA ainda não está configurada: escreva os resumos e use “Enviar por WhatsApp”." });
     }
     const out = rec ? await deliver(db, rec.id) : { sent: [] as string[] };
     const sentTxt = out.sent.length ? `Enviado por WhatsApp: ${out.sent.join(", ")}.` : "Prontuário gerado. O WhatsApp ainda não está conectado: baixe o PDF ou reenvie depois.";

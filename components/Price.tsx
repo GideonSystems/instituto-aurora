@@ -2,7 +2,7 @@ import { brl } from "@/lib/format";
 import { priceSummary } from "@/lib/payments";
 import type { Settings } from "@/lib/types";
 
-/** Preço em destaque: a parcela no cartão (juros já incluídos); embaixo, pequeno, o valor cheio e o Pix com desconto. */
+/** Preço em destaque: a mensalidade no cartão (assinatura sem juros); embaixo, pequeno, o valor cheio e o Pix com desconto. */
 export function Price({ priceCents, maxInstallments, settings, tone = "light" }: { priceCents: number; maxInstallments: number; settings: Settings; tone?: "light" | "dark" }) {
   const s = priceSummary(priceCents, maxInstallments, settings);
   const dark = tone === "dark";
@@ -17,7 +17,7 @@ export function Price({ priceCents, maxInstallments, settings, tone = "light" }:
       ) : (
         <p className={`font-display text-[2.4rem] leading-none ${dark ? "text-gold" : "text-emerald"}`}>{brl(priceCents)}</p>
       )}
-      {s.installments > 1 && <p className={`mt-2 text-xs ${soft}`}>no cartão, com juros · valor {brl(priceCents)}</p>}
+      {s.installments > 1 && <p className={`mt-2 text-xs ${soft}`}>no cartão, sem juros (mensal) · valor {brl(priceCents)}</p>}
       {s.discountPct > 0 && s.pixCents < priceCents && (
         <p className={`mt-1 text-sm ${soft}`}>
           ou <strong className={dark ? "text-paper" : "text-ink"}>{brl(s.pixCents)}</strong> no Pix

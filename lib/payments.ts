@@ -33,31 +33,31 @@ export const mockGateway: PaymentGateway = {
   },
 };
 
-/** Menor cobrança aceita pelo Asaas. */
+/** Menor cobrança que deixamos gerar (piso de segurança para o desconto do Pix). */
 export const MIN_CHARGE_CENTS = 500;
 
-/** Taxa repassada ao cliente (quando ativado nas configurações). Retorna centavos. */
-export function feeFor(method: PaymentMethod, baseCents: number, installments: number, s: Settings) {
-  // Pix automático: desconto sobre o preço de tabela (valor negativo), no lugar de qualquer taxa.
-  // O Asaas não aceita cobrança abaixo de R$ 5,00: o desconto nunca leva o valor para menos que isso.
+/**
+ * Ajuste sobre o preço de tabela, em centavos.
+ * Pix: desconto (valor negativo). Cartão: assinatura mensal no Mercado Pago, sem juros (12x de preço/12).
+ */
+export function feeFor(method: PaymentMethod, baseCents: number, _installments: number, s: Settings) {
+  // O desconto nunca leva o valor para menos que o piso.
   if (method === "pix") return -Math.min(Math.round((baseCents * (s.pixDiscountPct ?? 0)) / 100), Math.max(0, baseCents - MIN_CHARGE_CENTS));
-  if (!s.passFee || method === "pix_direto") return 0;
-  const pct = s.cardFeeBasePct + Math.max(0, installments - 1) * s.cardFeePerInstallmentPct;
-  // Gross-up para que o Instituto receba o valor cheio depois da taxa.
-  const gross = baseCents / (1 - pct / 100);
-  return Math.round(gross - baseCents);
+  return 0;
 }
+
+/** Valor de cada mensalidade da assinatura no cartão (arredonda para cima, no centavo). */
+export const monthlyCents = (totalCents: number, times: number) => Math.ceil(totalCents / Math.max(1, times));
 
 export const gateway: PaymentGateway = mockGateway;
 
 /** Preços para exibição: Pix com desconto e a parcela mais longa do cartão. */
 export function priceSummary(priceCents: number, maxInstallments: number, s: Settings) {
   const pixCents = priceCents + feeFor("pix", priceCents, 1, s);
-  const cardTotal = priceCents + feeFor("cartao", priceCents, maxInstallments, s);
   return {
     pixCents,
     discountPct: s.pixDiscountPct ?? 0,
     installments: maxInstallments,
-    parcelCents: Math.ceil(cardTotal / maxInstallments),
+    parcelCents: monthlyCents(priceCents, maxInstallments),
   };
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCtx } from "@/lib/server/ctx";
 import { AsaasError, refundCharge } from "@/lib/asaas";
+import { MPError, cancelSubscription, refundPayment as mpRefund } from "@/lib/mercadopago";
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
@@ -25,13 +26,21 @@ export async function POST(req: Request) {
   }
 
   if (b?.op === "refund") {
-    const { data: p } = await db.from("payments").select("id, status, external_id, enrollment_id, amount_cents").eq("id", String(b.paymentId)).maybeSingle();
+    const { data: p } = await db.from("payments").select("id, status, external_id, enrollment_id, amount_cents, gateway, method").eq("id", String(b.paymentId)).maybeSingle();
     if (!p) return bad("Pagamento não encontrado.", 404);
     if (p.status !== "aprovado") return bad("Só é possível estornar pagamentos aprovados.", 409);
     try {
-      if (p.external_id) await refundCharge(p.external_id);
+      if (p.gateway === "mercadopago" && p.method === "cartao") {
+        // Assinatura: para as próximas mensalidades e devolve as que já foram pagas.
+        if (p.external_id) await cancelSubscription(p.external_id);
+        const { data: paid } = await db.from("webhook_events").select("id").eq("payment_id", p.id).eq("event", "mp_mensalidade_aprovada");
+        for (const ev of paid ?? []) await mpRefund(String(ev.id).replace("mp-pay:", ""));
+      } else if (p.gateway === "mercadopago") {
+        if (p.external_id) await mpRefund(p.external_id);
+      } else if (p.external_id) await refundCharge(p.external_id);
     } catch (err) {
-      return bad(`O gateway recusou o estorno: ${err instanceof AsaasError ? err.message : "erro desconhecido"}`, 502);
+      const msg = err instanceof AsaasError || err instanceof MPError ? err.message : "erro desconhecido";
+      return bad(`O gateway recusou o estorno: ${msg}`, 502);
     }
     await db.from("payments").update({ status: "estornado" }).eq("id", p.id);
     await db.from("enrollments").update({ status: "cancelada" }).eq("id", p.enrollment_id);

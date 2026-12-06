@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { db as getDb } from "@/lib/server/db";
-import { AsaasError, createCharge, findOrCreateCustomer, getPixQr, type Address } from "@/lib/asaas";
+import type { Address } from "@/lib/asaas";
+import { MPError, createPix } from "@/lib/mercadopago";
 import { encryptNote } from "@/lib/server/ctx";
-import { feeFor } from "@/lib/payments";
+import { feeFor, monthlyCents } from "@/lib/payments";
 import { settings as defaults } from "@/lib/seed";
 import { maskCpf, validCpf, validEmail } from "@/lib/format";
 import { currentUser, setSessionCookie } from "@/lib/server/session";
@@ -108,43 +109,47 @@ export async function POST(req: Request) {
 
   const { data: pay, error: e2 } = await db
     .from("payments")
-    .insert({ enrollment_id: enr.id, gateway: "asaas", method, amount_cents: amount, fee_cents: fee, installments, status: "pendente" })
+    .insert({ enrollment_id: enr.id, gateway: "mercadopago", method, amount_cents: amount, fee_cents: fee, installments, status: "pendente" })
     .select("id").single();
   if (e2 || !pay) {
     await db.from("enrollments").delete().eq("id", enr.id);
     return bad("Não foi possível iniciar o pagamento. Tente de novo.", 500);
   }
 
+  const base = { paymentId: pay.id, method, amountCents: amount, installments, programName: prog.name, email, account };
+
+  // Cartão: a assinatura só é criada no passo seguinte (/api/checkout/card), com o cartão tokenizado no navegador.
+  if (method === "cartao") {
+    return NextResponse.json({ ...base, pixCode: null, expiresAt: null, monthlyCents: monthlyCents(amount, installments), publicKey: process.env.MP_PUBLIC_KEY ?? null });
+  }
+
   try {
-    const customer = await findOrCreateCustomer({ name, email, cpf: b.cpf!, phone: b.phone!, address });
-    const charge = await createCharge({
-      customer,
-      method: method === "pix" ? "PIX" : "CREDIT_CARD",
-      totalValue: amount / 100,
-      installments,
+    const expires = new Date(Date.now() + s.pixExpiryMinutes * 60_000);
+    const charge = await createPix({
+      amountCents: amount,
       description: `Instituto Aurora — ${prog.name}`,
       externalReference: pay.id,
+      notificationUrl: siteUrl() ? `${siteUrl()}/api/webhooks/mercadopago` : undefined,
+      payer: { name, email, cpf: b.cpf! },
+      expiresAt: expires,
     });
-
-    let pixCode: string | null = null;
-    let expiresAt: string | null = null;
-    if (method === "pix") {
-      const qr = await getPixQr(charge.id);
-      pixCode = qr.payload;
-      expiresAt = new Date(Date.now() + s.pixExpiryMinutes * 60_000).toISOString();
-    }
+    const pixCode = charge.point_of_interaction?.transaction_data?.qr_code ?? null;
+    if (!pixCode) throw new MPError(502, "Pix sem código");
     await db.from("payments")
-      .update({ external_id: charge.id, pix_code: pixCode, expires_at: expiresAt, invoice_url: charge.invoiceUrl ?? null })
+      .update({ external_id: String(charge.id), pix_code: pixCode, expires_at: expires.toISOString(), invoice_url: charge.point_of_interaction?.transaction_data?.ticket_url ?? null })
       .eq("id", pay.id);
 
-    return NextResponse.json({
-      paymentId: pay.id, method, amountCents: amount, installments, pixCode, expiresAt,
-      invoiceUrl: method === "cartao" ? (charge.invoiceUrl ?? null) : null, programName: prog.name, email, account,
-    });
+    return NextResponse.json({ ...base, pixCode, expiresAt: expires.toISOString() });
   } catch (err) {
     await db.from("payments").update({ status: "expirado" }).eq("id", pay.id);
     await db.from("enrollments").update({ status: "cancelada" }).eq("id", enr.id);
-    console.error("asaas checkout", err instanceof AsaasError ? `${err.status} ${err.message}` : err);
+    console.error("mp checkout pix", err instanceof MPError ? `${err.status} ${err.message}` : err);
     return bad("O gateway de pagamento não respondeu. Nada foi cobrado; tente de novo em instantes.", 502);
   }
+}
+
+/** Endereço público do site (para o aviso do Mercado Pago). Só https. */
+function siteUrl() {
+  const u = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
+  return u.startsWith("https://") ? u : "";
 }

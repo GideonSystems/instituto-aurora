@@ -7,12 +7,13 @@ import dynamic from "next/dynamic";
 import { CheckCircle2, Copy, CreditCard, Landmark, QrCode, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useDB, useReady } from "@/lib/store";
 import { brl, fmtCpf, fmtPhone, validCpf, validEmail } from "@/lib/format";
-import { feeFor } from "@/lib/payments";
+import { feeFor, monthlyCents } from "@/lib/payments";
 import type { PaymentMethod } from "@/lib/types";
 
 interface Charge {
   paymentId: string; method: "pix" | "cartao"; amountCents: number; installments: number;
-  pixCode: string | null; expiresAt: string | null; invoiceUrl: string | null; programName: string; email: string; account?: "criada" | "existente" | null;
+  pixCode: string | null; expiresAt: string | null; programName: string; email: string; account?: "criada" | "existente" | null;
+  monthlyCents?: number; publicKey?: string | null;
 }
 
 const QRCodeSVG = dynamic(() => import("qrcode.react").then((m) => m.QRCodeSVG), {
@@ -85,7 +86,7 @@ export function CheckoutView({ slug }: { slug: string }) {
 
   const fee = feeFor(method, program.priceCents, installments, db.settings);
   const total = program.priceCents + fee;
-  const parcel = Math.ceil(total / installments);
+  const parcel = monthlyCents(total, installments);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -134,8 +135,8 @@ export function CheckoutView({ slug }: { slug: string }) {
   }
 
   const methods: { id: PaymentMethod; label: string; desc: string; icon: React.ReactNode; show: boolean }[] = [
-    { id: "pix", label: `Pix automático · ${db.settings.pixDiscountPct}% de desconto`, desc: "QR Code e copia e cola. Liberação imediata.", icon: <QrCode size={22} aria-hidden />, show: true },
-    { id: "cartao", label: "Cartão de crédito", desc: `Em até ${program.maxInstallments}x, em ambiente seguro. O valor das parcelas já inclui a taxa do cartão.`, icon: <CreditCard size={22} aria-hidden />, show: true },
+    { id: "pix", label: `Pix à vista · ${db.settings.pixDiscountPct}% de desconto`, desc: "QR Code e copia e cola. Liberação imediata.", icon: <QrCode size={22} aria-hidden />, show: true },
+    { id: "cartao", label: "Cartão de crédito · mensal sem juros", desc: `Em até ${program.maxInstallments}x: uma cobrança por mês, sem ocupar o limite inteiro do cartão.`, icon: <CreditCard size={22} aria-hidden />, show: true },
     { id: "pix_direto", label: "Pix direto na chave", desc: "Sem taxa. A equipe confirma o recebimento.", icon: <Landmark size={22} aria-hidden />, show: false },
   ];
 
@@ -289,16 +290,13 @@ export function CheckoutView({ slug }: { slug: string }) {
                   <span className="block text-sm text-ink-soft">{m.desc}</span>
                   {m.id === "cartao" && method === "cartao" && (
                     <span className="mt-3 block">
-                      <label htmlFor="parc" className="label">Parcelas</label>
+                      <label htmlFor="parc" className="label">Mensalidades</label>
                       <select id="parc" className="field sm:max-w-xs" value={installments} onChange={(e) => setInstallments(Number(e.target.value))}>
-                        {Array.from({ length: program.maxInstallments }, (_, i) => i + 1).map((n) => {
-                          const t = program.priceCents + feeFor("cartao", program.priceCents, n, db.settings);
-                          return (
-                            <option key={n} value={n}>
-                              {n}x de {brl(Math.ceil(t / n))}
-                            </option>
-                          );
-                        })}
+                        {Array.from({ length: program.maxInstallments }, (_, i) => i + 1).map((n) => (
+                          <option key={n} value={n}>
+                            {n === 1 ? `1x de ${brl(program.priceCents)}` : `${n}x de ${brl(monthlyCents(program.priceCents, n))} por mês`}
+                          </option>
+                        ))}
                       </select>
                     </span>
                   )}
@@ -320,7 +318,7 @@ export function CheckoutView({ slug }: { slug: string }) {
 
         {apiError && <p role="alert" className="text-sm text-danger">{apiError}</p>}
         <button type="submit" disabled={busy} className="btn btn-primary w-full text-base sm:w-auto sm:min-w-72">
-          {busy ? "Aguarde…" : method === "pix" ? "Gerar Pix" : "Ir para o pagamento seguro"}
+          {busy ? "Aguarde…" : method === "pix" ? "Gerar Pix" : "Continuar para o cartão"}
         </button>
       </form>
 
@@ -337,15 +335,97 @@ export function CheckoutView({ slug }: { slug: string }) {
               <dt>Total</dt><dd>{brl(total)}</dd>
             </div>
             {method === "cartao" && installments > 1 && (
-              <p className="text-right text-paper/75">{installments}x de {brl(parcel)}</p>
+              <p className="text-right text-paper/75">{installments}x de {brl(parcel)} por mês, sem juros</p>
             )}
           </dl>
           <p className="mt-6 flex gap-2 text-xs text-paper/65">
             <ShieldCheck size={16} className="shrink-0 text-gold" aria-hidden />
-            Pagamento processado pelo gateway. Nenhum dado de cartão passa por aqui.
+            Pagamento processado pelo Mercado Pago. Nenhum dado de cartão passa por aqui.
           </p>
         </div>
       </aside>
+    </div>
+  );
+}
+
+/* Formulário de cartão do próprio Mercado Pago (Card Payment Brick): os dados do cartão vão direto
+   para o MP e voltam como um token de uso único. Docs: https://www.mercadopago.com.br/developers/pt/docs/checkout-bricks */
+interface MPBrickController { unmount: () => void }
+interface MPInstance { bricks: () => { create: (kind: string, container: string, opts: unknown) => Promise<MPBrickController> } }
+declare global {
+  interface Window { MercadoPago?: new (key: string, opts: { locale: string }) => MPInstance }
+}
+
+function loadMpSdk(): Promise<void> {
+  if (window.MercadoPago) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://sdk.mercadopago.com/js/v2";
+    s.async = true;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error("sdk"));
+    document.head.appendChild(s);
+  });
+}
+
+function CardBrick({ charge, onSent }: { charge: Charge; onSent: () => void }) {
+  const [state, setState] = useState<"carregando" | "pronto" | "erro">("carregando");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let ctrl: MPBrickController | null = null;
+    let alive = true;
+    (async () => {
+      try {
+        await loadMpSdk();
+        if (!alive || !window.MercadoPago) return;
+        const mp = new window.MercadoPago(charge.publicKey!, { locale: "pt-BR" });
+        ctrl = await mp.bricks().create("cardPayment", "mp-card", {
+          initialization: { amount: (charge.monthlyCents ?? charge.amountCents) / 100, payer: { email: charge.email } },
+          customization: {
+            paymentMethods: { maxInstallments: 1, minInstallments: 1, types: { excluded: ["debit_card", "prepaid_card"] } },
+            visual: { style: { theme: "default", customVariables: { baseColor: "#0A2E25" } }, texts: { formSubmit: "Assinar e pagar a 1ª mensalidade" } },
+          },
+          callbacks: {
+            onReady: () => alive && setState("pronto"),
+            onError: (e: unknown) => console.error("mp brick", e),
+            onSubmit: async (formData: { token?: string }) => {
+              setError("");
+              const r = await fetch("/api/checkout/card", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ paymentId: charge.paymentId, token: formData.token }),
+              }).catch(() => null);
+              const j = await r?.json().catch(() => null);
+              if (!r?.ok) {
+                setError(j?.error ?? "Sem conexão. Tente de novo.");
+                throw new Error("recusado"); // devolve o formulário ao estado editável
+              }
+              onSent();
+            },
+          },
+        });
+        if (!alive) ctrl.unmount();
+      } catch {
+        if (alive) setState("erro");
+      }
+    })();
+    return () => {
+      alive = false;
+      try { ctrl?.unmount(); } catch {}
+    };
+  }, [charge, onSent]);
+
+  return (
+    <div className="mt-8">
+      {state === "carregando" && <div className="h-72 animate-pulse rounded-2xl bg-line/60" aria-label="Carregando o formulário do cartão" />}
+      {state === "erro" && <p role="alert" className="text-sm text-danger">Não foi possível carregar o formulário do cartão. Recarregue a página ou use o Pix.</p>}
+      <div id="mp-card" />
+      {error && <p role="alert" className="mt-4 text-sm text-danger">{error}</p>}
+      <p className="mt-4 flex gap-2 text-xs text-ink-soft">
+        <ShieldCheck size={16} className="shrink-0 text-emerald" aria-hidden />
+        Os dados do cartão vão direto para o Mercado Pago. Eles não passam pelo Instituto.
+      </p>
     </div>
   );
 }
@@ -354,6 +434,8 @@ function PaymentStep({ charge, onDone, onRetry }: { charge: Charge; onDone: () =
   const [status, setStatus] = useState("pendente");
   const [left, setLeft] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [sent, setSent] = useState(false);
+  const markSent = useCallback(() => setSent(true), []);
 
   const poll = useCallback(async () => {
     try {
@@ -363,11 +445,12 @@ function PaymentStep({ charge, onDone, onRetry }: { charge: Charge; onDone: () =
   }, [charge.paymentId]);
 
   // O webhook do gateway é quem aprova; aqui só consultamos o status.
+  // No cartão, só consulta depois que o cartão foi enviado.
   useEffect(() => {
-    if (status !== "pendente") return;
+    if (status !== "pendente" || (charge.method === "cartao" && !sent)) return;
     const t = setInterval(poll, 8000);
     return () => clearInterval(t);
-  }, [status, poll]);
+  }, [status, poll, charge.method, sent]);
 
   useEffect(() => {
     if (!charge.expiresAt || status !== "pendente") return;
@@ -443,14 +526,31 @@ function PaymentStep({ charge, onDone, onRetry }: { charge: Charge; onDone: () =
         <>
           <h1 className="text-[2.6rem] text-emerald md:text-5xl">Pagamento com cartão</h1>
           <p className="mt-4 text-ink-soft">
-            Você informa o cartão no ambiente seguro do gateway. Total: <strong className="tabular">{brl(charge.amountCents)}</strong> em {charge.installments}x.
+            Assinatura mensal, sem juros: <strong className="tabular">{charge.installments}x de {brl(charge.monthlyCents ?? charge.amountCents)}</strong>, uma cobrança por mês no seu cartão
+            (total {brl(charge.amountCents)}). Ela termina sozinha depois da última mensalidade.
           </p>
-          {charge.invoiceUrl && (
-            <a href={charge.invoiceUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary mt-6">
-              <CreditCard size={18} aria-hidden /> Abrir pagamento seguro
-            </a>
+          {status === "expirado" ? (
+            <div className="mt-8 rounded-2xl border border-line bg-paper-deep/60 p-6">
+              <p className="font-semibold">O cartão não foi aprovado.</p>
+              <p className="mt-1 text-sm text-ink-soft">Nada foi cobrado. Volte e tente de novo com outro cartão ou com Pix.</p>
+              <button className="btn btn-primary mt-5" onClick={onRetry}>Voltar</button>
+            </div>
+          ) : sent ? (
+            <div className="mt-8 rounded-2xl border border-line bg-paper-deep/60 p-6" role="status">
+              <p className="font-semibold">Cartão autorizado.</p>
+              <p className="mt-1 text-sm text-ink-soft">
+                O Mercado Pago está processando a primeira mensalidade (pode levar alguns minutos). Esta tela confirma sozinha, e você também recebe um e-mail.
+              </p>
+            </div>
+          ) : charge.publicKey ? (
+            <CardBrick charge={charge} onSent={markSent} />
+          ) : (
+            <div className="mt-8 rounded-2xl border border-line bg-paper-deep/60 p-6">
+              <p className="font-semibold">O pagamento com cartão está indisponível agora.</p>
+              <p className="mt-1 text-sm text-ink-soft">Nada foi cobrado. Volte e escolha o Pix, ou tente mais tarde.</p>
+              <button className="btn btn-primary mt-5" onClick={onRetry}>Voltar</button>
+            </div>
           )}
-          <p className="mt-6 text-sm text-ink-soft" role="status">Depois de pagar, volte a esta tela: ela confirma sozinha.</p>
         </>
       )}
     </section>

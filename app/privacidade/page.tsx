@@ -19,7 +19,7 @@ export default function Privacidade() {
       <H>2. Dados que coletamos</H>
       <ul className="list-disc space-y-2 pl-6">
         <li><strong>Identificação e contato:</strong> nome, e-mail, WhatsApp, CPF (necessário para emitir a cobrança).</li>
-        <li><strong>Dados de pagamento:</strong> forma, valor e situação da cobrança. Dados de cartão são digitados no ambiente do gateway (Asaas) e não passam pelos nossos servidores.</li>
+        <li><strong>Dados de pagamento:</strong> forma, valor e situação da cobrança. Dados de cartão são digitados no formulário seguro do Mercado Pago e não passam pelos nossos servidores.</li>
         <li><strong>Dados de saúde e do acompanhamento (sensíveis):</strong> programa contratado, agenda dos encontros, check-ins e anotações feitas por você na jornada.</li>
         <li><strong>Dados técnicos:</strong> endereço IP, dispositivo e registros de acesso, para segurança e prevenção de fraude.</li>
       </ul>
@@ -36,9 +36,9 @@ export default function Privacidade() {
       <H>4. Com quem compartilhamos</H>
       <p>Compartilhamos o mínimo necessário, apenas com operadores contratados para o serviço:</p>
       <ul className="list-disc space-y-2 pl-6">
-        <li><strong>Asaas</strong> (processamento de pagamentos);</li>
+        <li><strong>Mercado Pago</strong> (processamento de pagamentos);</li>
         <li><strong>Hostinger</strong> (servidor, banco de dados e hospedagem do site);</li>
-        <li><strong>Google</strong> (agenda e videochamada Google Meet), quando o encontro é confirmado;</li>
+        <li><strong>Google</strong> (agenda e videochamada Google Meet, quando o encontro é confirmado; e a IA Gemini, que ajuda a psicanalista a redigir o registro do encontro a partir da transcrição);</li>
         <li>o(a) psicanalista que você escolheu, que acessa apenas os dados dos seus próprios atendimentos.</li>
       </ul>
       <p>Não vendemos seus dados. Podemos compartilhá-los com autoridades quando houver obrigação legal ou ordem judicial.</p>

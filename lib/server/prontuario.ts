@@ -38,8 +38,11 @@ Campos:
 - tarefa: uma tarefa ou reflexão simples para o paciente fazer na semana, escrita para o paciente.
 - resumoPaciente: resumo acolhedor para o próprio paciente ler, em segunda pessoa ("você"), em 1 a 3 parágrafos curtos: o que foi trabalhado e os principais insights. Sem hipóteses clínicas, sem diagnóstico, sem termos técnicos e sem informações sobre terceiros que o paciente não tenha dito.`;
 
+/** Há alguma IA configurada (Claude ou Gemini)? */
+export const aiEnabled = () => !!(process.env.ANTHROPIC_API_KEY || process.env.GEMINI_API_KEY);
+
 export async function generateProntuario(transcript: string): Promise<Prontuario | null> {
-  if (!process.env.ANTHROPIC_API_KEY) return null;
+  if (!process.env.ANTHROPIC_API_KEY) return process.env.GEMINI_API_KEY ? generateGemini(transcript) : null;
   const client = new Anthropic();
   try {
     const res = await client.messages.parse({
@@ -59,6 +62,52 @@ export async function generateProntuario(transcript: string): Promise<Prontuario
     else if (e instanceof Anthropic.RateLimitError) console.error("prontuario: limite de uso da IA atingido");
     else if (e instanceof Anthropic.APIError) console.error(`prontuario: erro da IA ${e.status}`, e.message);
     else console.error("prontuario: falha", e);
+    return null;
+  }
+}
+
+/** Mesmo prontuário pelo Gemini (Google), com resposta em JSON no formato do Schema. */
+async function generateGemini(transcript: string): Promise<Prontuario | null> {
+  const model = process.env.GEMINI_MODEL || "gemini-pro-latest";
+  const str = { type: "STRING" };
+  const keys = Object.keys(Schema.shape) as (keyof typeof Schema.shape)[];
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY! },
+      signal: AbortSignal.timeout(180_000),
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM }] },
+        contents: [{ role: "user", parts: [{ text: `<transcricao>\n${transcript}\n</transcricao>` }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: Object.fromEntries(keys.map((k) => [k, k === "temas" ? { type: "ARRAY", items: str } : str])),
+            required: keys,
+            propertyOrdering: keys,
+          },
+        },
+      }),
+    });
+    const j = await res.json().catch(() => null);
+    if (!res.ok) {
+      console.error(`prontuario: erro do Gemini ${res.status}`, j?.error?.message ?? "");
+      return null;
+    }
+    const text = (j?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
+    if (!text) {
+      console.error("prontuario: Gemini sem resposta", j?.candidates?.[0]?.finishReason ?? j?.promptFeedback?.blockReason);
+      return null;
+    }
+    const parsed = Schema.safeParse(JSON.parse(text));
+    if (!parsed.success) {
+      console.error("prontuario: resposta do Gemini fora do formato");
+      return null;
+    }
+    return parsed.data;
+  } catch (e) {
+    console.error("prontuario: falha no Gemini", e instanceof Error ? e.message : e);
     return null;
   }
 }
