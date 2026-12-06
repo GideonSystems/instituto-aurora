@@ -4,7 +4,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import pg from "pg";
 import nextEnv from "@next/env";
-import { emailHtml } from "../lib/email-template.mjs";
+import { emailHtml, LOGO_ATTACHMENT } from "../lib/email-template.mjs";
 nextEnv.loadEnvConfig(process.cwd());
 
 const email = String(process.argv[2] ?? "").trim().toLowerCase();
@@ -47,7 +47,7 @@ if (!process.env.RESEND_API_KEY) {
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `mail-${log}` },
     body: JSON.stringify({
       from: process.env.EMAIL_FROM || "Instituto Aurora <onboarding@resend.dev>",
-      to: [email], subject, html: emailHtml({ subject, body, site }), text: body,
+      to: [email], subject, html: emailHtml({ subject, body, site }), text: body, attachments: [LOGO_ATTACHMENT],
       reply_to: process.env.EMAIL_REPLY_TO || undefined,
     }),
   });

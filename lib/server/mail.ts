@@ -1,7 +1,7 @@
 import "server-only";
 import { after } from "next/server";
 import type { Admin } from "./ctx";
-import { emailHtml } from "../email-template.mjs";
+import { emailHtml, LOGO_ATTACHMENT } from "../email-template.mjs";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 /** Texto simples vira o e-mail com a marca do Instituto (modelo em lib/email-template.mjs). */
@@ -34,7 +34,7 @@ export async function deliverMail(db: Admin, m: { id: string; to_email: string; 
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": `mail-${m.id}` },
       body: JSON.stringify({
         from: process.env.EMAIL_FROM || "Instituto Aurora <onboarding@resend.dev>",
-        to: [m.to_email], subject: m.subject, html: html(m.subject, m.body), text: m.body,
+        to: [m.to_email], subject: m.subject, html: html(m.subject, m.body), text: m.body, attachments: [LOGO_ATTACHMENT],
         reply_to: process.env.EMAIL_REPLY_TO || undefined,
       }),
       signal: AbortSignal.timeout(8000),
