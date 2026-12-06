@@ -3,6 +3,7 @@ import { db as getDb } from "@/lib/server/db";
 import type { Address } from "@/lib/asaas";
 import { MPError, createPix } from "@/lib/mercadopago";
 import { encryptNote } from "@/lib/server/ctx";
+import { BOT_MSG, clientIp, turnstileOk } from "@/lib/server/security";
 import { feeFor, monthlyCents } from "@/lib/payments";
 import { settings as defaults } from "@/lib/seed";
 import { maskCpf, validCpf, validEmail } from "@/lib/format";
@@ -23,15 +24,16 @@ function limited(ip: string) {
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
 export async function POST(req: Request) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "?";
+  const ip = clientIp(req);
   if (limited(ip)) return bad("Muitas tentativas. Aguarde alguns minutos.", 429);
 
   const b = (await req.json().catch(() => null)) as {
     programSlug?: string; therapistId?: string; name?: string; email?: string; phone?: string;
     cpf?: string; method?: string; installments?: number; consent?: boolean;
-    emergencyName?: string; emergencyPhone?: string; address?: Partial<Address>; password?: string;
+    emergencyName?: string; emergencyPhone?: string; address?: Partial<Address>; password?: string; captcha?: string;
   } | null;
   if (!b) return bad("Requisição inválida.");
+  if (!(await turnstileOk(b.captcha, ip))) return bad(BOT_MSG, 403);
 
   const name = (b.name ?? "").trim();
   const email = (b.email ?? "").trim().toLowerCase();

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Mark } from "@/components/Logo";
 import { actions } from "@/lib/store";
 import { validEmail } from "@/lib/format";
+import { Turnstile, TURNSTILE_SITE_KEY } from "@/components/Turnstile";
 
 const demos = [
   { label: "Cliente (jornada em andamento)", email: "marina@exemplo.com" },
@@ -23,6 +24,11 @@ export default function Entrar() {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Anti-robô (Cloudflare Turnstile): cada token vale uma tentativa; trocar a key pede um novo.
+  const [captcha, setCaptcha] = useState("");
+  const [capKey, setCapKey] = useState(0);
+  const newCaptcha = () => { setCaptcha(""); setCapKey((k) => k + 1); };
+  const waitCaptcha = () => TURNSTILE_SITE_KEY && !captcha;
 
   async function signIn(e: React.FormEvent) {
     e.preventDefault();
@@ -30,10 +36,12 @@ export default function Entrar() {
     const cpfDigits = id.replace(/\D/g, "");
     if (!id.includes("@") && cpfDigits.length !== 11) return setError("Digite o CPF (11 números) ou o e-mail.");
     if (!password) return setError("Digite a senha.");
+    if (waitCaptcha()) return setError("Aguarde a verificação de segurança terminar e tente de novo.");
     setError("");
     setBusy(true);
-    const res = await fetch("/api/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: id.includes("@") ? id.toLowerCase() : cpfDigits, password }) }).catch(() => null);
+    const res = await fetch("/api/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: id.includes("@") ? id.toLowerCase() : cpfDigits, password, captcha }) }).catch(() => null);
     setBusy(false);
+    newCaptcha();
     if (!res?.ok) {
       const j = await res?.json().catch(() => null);
       return setError(j?.error ?? "Sem conexão. Tente de novo.");
@@ -46,14 +54,18 @@ export default function Entrar() {
   async function sendCode(e: React.FormEvent) {
     e.preventDefault();
     if (!validEmail(email)) return setError("Digite um e-mail válido, por exemplo nome@email.com.");
+    if (waitCaptcha()) return setError("Aguarde a verificação de segurança terminar e tente de novo.");
     setError("");
     setBusy(true);
-    const res = await fetch("/api/auth/send", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: email.trim().toLowerCase() }) }).catch(() => null);
+    const res = await fetch("/api/auth/send", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: email.trim().toLowerCase(), captcha }) }).catch(() => null);
     setBusy(false);
+    newCaptcha();
     if (!res?.ok) {
       setError(
         res?.status === 429
           ? "Aguarde alguns segundos antes de pedir outro código."
+          : res?.status === 403
+          ? "Não conseguimos confirmar que você não é um robô. Tente de novo."
           : "Não conseguimos enviar o código agora. Confira o e-mail e tente de novo.",
       );
       return;
@@ -118,6 +130,7 @@ export default function Entrar() {
               <label htmlFor="pw" className="label">Senha</label>
               <input id="pw" type="password" autoComplete="current-password" className="field" value={password} onChange={(e) => setPassword(e.target.value)} />
             </div>
+            <Turnstile key={`s${capKey}`} onToken={setCaptcha} />
             {error && <p role="alert" className="text-sm text-danger">{error}</p>}
             <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Entrando…" : "Entrar"}</button>
             <button
@@ -134,6 +147,7 @@ export default function Entrar() {
               <label htmlFor="e" className="label">E-mail</label>
               <input id="e" type="email" inputMode="email" autoComplete="email" className="field" value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
+            <Turnstile key={`c${capKey}`} onToken={setCaptcha} />
             {error && <p role="alert" className="text-sm text-danger">{error}</p>}
             <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Enviando…" : "Receber código"}</button>
             <button type="button" className="w-full text-sm text-ink-soft underline underline-offset-4" onClick={() => validEmail(email) ? (setError(""), setStep("code")) : setError("Digite o e-mail para continuar.")}>

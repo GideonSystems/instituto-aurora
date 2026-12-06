@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db as getDb } from "@/lib/server/db";
 import { MPError, createSubscription } from "@/lib/mercadopago";
 import { monthlyCents } from "@/lib/payments";
+import { clientIp } from "@/lib/server/security";
 
 /**
  * Segundo passo do cartão: recebe o token do cartão (gerado no navegador pelo Brick do Mercado Pago;
@@ -24,7 +25,7 @@ export async function POST(req: Request) {
   const paymentId = String(b?.paymentId ?? "");
   const token = String(b?.token ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(paymentId) || !/^[\w-]{8,200}$/.test(token)) return bad("Requisição inválida.");
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "?";
+  const ip = clientIp(req);
   if (limited(ip) || limited(paymentId)) return bad("Muitas tentativas. Aguarde alguns minutos.", 429);
 
   const db = getDb();

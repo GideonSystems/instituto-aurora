@@ -9,6 +9,7 @@ import { useDB, useReady } from "@/lib/store";
 import { brl, fmtCpf, fmtPhone, validCpf, validEmail } from "@/lib/format";
 import { feeFor, monthlyCents } from "@/lib/payments";
 import type { PaymentMethod } from "@/lib/types";
+import { Turnstile, TURNSTILE_SITE_KEY } from "./Turnstile";
 
 interface Charge {
   paymentId: string; method: "pix" | "cartao"; amountCents: number; installments: number;
@@ -46,6 +47,8 @@ export function CheckoutView({ slug }: { slug: string }) {
   const [apiError, setApiError] = useState("");
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
+  const [captcha, setCaptcha] = useState("");
+  const [capKey, setCapKey] = useState(0);
   const loggedIn = !!db.session?.real;
 
   const therapists = useMemo(
@@ -110,6 +113,10 @@ export function CheckoutView({ slug }: { slug: string }) {
       requestAnimationFrame(() => document.getElementById("erros")?.focus());
       return;
     }
+    if (TURNSTILE_SITE_KEY && !captcha) {
+      setApiError("Aguarde a verificação de segurança terminar e tente de novo.");
+      return;
+    }
     setBusy(true);
     setApiError("");
     try {
@@ -121,6 +128,7 @@ export function CheckoutView({ slug }: { slug: string }) {
           emergencyName: emName.trim(), emergencyPhone: emPhone, address: addr,
           method, installments: method === "cartao" ? installments : 1, consent,
           ...(loggedIn ? {} : { password: pw }),
+          captcha,
         }),
       });
       const data = await res.json();
@@ -131,6 +139,8 @@ export function CheckoutView({ slug }: { slug: string }) {
       setApiError(err instanceof Error ? err.message : "Não foi possível iniciar o pagamento.");
     } finally {
       setBusy(false);
+      setCaptcha("");
+      setCapKey((k) => k + 1);
     }
   }
 
@@ -316,6 +326,7 @@ export function CheckoutView({ slug }: { slug: string }) {
           </label>
         </div>
 
+        <Turnstile key={capKey} onToken={setCaptcha} />
         {apiError && <p role="alert" className="text-sm text-danger">{apiError}</p>}
         <button type="submit" disabled={busy} className="btn btn-primary w-full text-base sm:w-auto sm:min-w-72">
           {busy ? "Aguarde…" : method === "pix" ? "Gerar Pix" : "Continuar para o cartão"}

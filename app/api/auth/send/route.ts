@@ -5,12 +5,14 @@ import { sendMail } from "@/lib/server/mail";
 import { hashCode } from "@/lib/server/session";
 import { sendText, whatsappEnabled } from "@/lib/server/whatsapp";
 import { validEmail } from "@/lib/format";
+import { BOT_MSG, clientIp, turnstileOk } from "@/lib/server/security";
 
 /** Envia o código de login por e-mail. Resposta sempre igual, exista a conta ou não. */
 export async function POST(req: Request) {
-  const b = (await req.json().catch(() => null)) as { email?: string } | null;
+  const b = (await req.json().catch(() => null)) as { email?: string; captcha?: string } | null;
   const email = String(b?.email ?? "").trim().toLowerCase();
   if (!validEmail(email)) return NextResponse.json({ error: "E-mail inválido." }, { status: 400 });
+  if (!(await turnstileOk(b?.captcha, clientIp(req)))) return NextResponse.json({ error: BOT_MSG }, { status: 403 });
   const d = db();
   const { data: prev } = await d.from("auth_codes").select("sent_at").eq("email", email).maybeSingle();
   if (prev && Date.now() - new Date(prev.sent_at).getTime() < 30_000)

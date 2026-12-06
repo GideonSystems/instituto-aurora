@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { pgPool } from "@/lib/server/db";
 import { setSessionCookie } from "@/lib/server/session";
 import { checkPassword, cpfHash, upsertLogin, type LoginRow } from "@/lib/server/auth";
+import { BOT_MSG, clientIp, turnstileOk } from "@/lib/server/security";
 
 // Limite por IP, além do bloqueio por conta.
 const hits = new Map<string, number[]>();
@@ -18,10 +19,11 @@ const LOCK_MIN = 15;
 
 /** Entrar com CPF ou e-mail + senha. A resposta de erro é sempre a mesma, exista a conta ou não. */
 export async function POST(req: Request) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "?";
+  const ip = clientIp(req);
   if (limited(ip)) return NextResponse.json({ error: "Muitas tentativas. Aguarde alguns minutos." }, { status: 429 });
 
-  const b = (await req.json().catch(() => null)) as { id?: string; password?: string } | null;
+  const b = (await req.json().catch(() => null)) as { id?: string; password?: string; captcha?: string } | null;
+  if (!(await turnstileOk(b?.captcha, ip))) return NextResponse.json({ error: BOT_MSG }, { status: 403 });
   const id = String(b?.id ?? "").trim().toLowerCase();
   const password = String(b?.password ?? "");
   const fail = () => NextResponse.json({ error: "CPF/e-mail ou senha incorretos." }, { status: 401 });
