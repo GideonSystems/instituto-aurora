@@ -43,6 +43,19 @@
 
 html {
   scroll-behavior: smooth;
+  /* Celular deitado ou app da tela de início: o navegador não aumenta o texto por conta própria. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Telas de toque: campo com letra menor que 16px faz o iPhone dar zoom ao tocar,
+   e no app da tela de início não há como desfazer. Todos os campos ficam com 16px no celular. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
 }
 
 body {

@@ -8,6 +8,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { WhatsAppFloat } from "@/components/WhatsAppFloat";
 import { RegisterSW } from "@/components/RegisterSW";
 import { InstallHint } from "@/components/InstallHint";
+import { ViewportFit } from "@/components/ViewportFit";
 import { AuthSync } from "@/components/AuthSync";
 import { WebVitals } from "@/components/WebVitals";
 import { CookieConsent } from "@/components/CookieConsent";
@@ -97,6 +98,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <InstallHint />
         </Suspense>
+        <ViewportFit />
         <RegisterSW />
         <AuthSync />
         <WebVitals />
