@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
+import bookCover from "@/public/livro/manual-antiabuso-capa.jpg";
 import { useState } from "react";
 import { ArrowRight, Award, BookOpen, ChevronDown } from "lucide-react";
 import type { Therapist } from "@/lib/types";
@@ -136,8 +138,9 @@ export function Book() {
   return (
     <div className="grid items-center gap-8 rounded-[28px] border border-gold/50 bg-gold-pale/40 p-6 md:grid-cols-[220px_1fr] md:p-10">
       <div className="relative mx-auto aspect-[2/3] w-44 overflow-hidden rounded-r-xl rounded-l-sm bg-[#e9e9e7] shadow-[8px_10px_30px_rgba(0,0,0,.35)] md:w-full">
-        {/* eslint-disable-next-line @next/next/no-img-element -- capa estática, sem otimização necessária */}
-        <img src="/livro/manual-antiabuso-capa.jpg" alt="" className="absolute inset-x-0 bottom-0 h-[78%] w-full object-cover object-top" />
+        <div className="absolute inset-x-0 bottom-0 h-[78%]">
+          <Image src={bookCover} alt="" fill sizes="(min-width: 768px) 220px, 176px" placeholder="blur" className="object-cover object-top" />
+        </div>
         <div className="absolute inset-x-0 top-0 bg-gradient-to-b from-[#e9e9e7] from-70% to-transparent px-4 pb-8 pt-5 text-center">
           <p className="font-display text-[1.35rem] font-semibold leading-[1.05] tracking-wide text-[#1a1a1a]">MANUAL ANTIABUSO RELIGIOSO</p>
         </div>

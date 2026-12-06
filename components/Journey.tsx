@@ -12,6 +12,7 @@ import { ClientSummaries } from "./SessionRecords";
 import { Anamnese } from "./Anamnese";
 import { deriveItems } from "@/lib/notifications";
 import type { Appointment, Enrollment } from "@/lib/types";
+import { JourneySkeleton } from "./Skeleton";
 
 function useNow(ms = 30_000) {
   const [now, setNow] = useState(() => new Date());
@@ -28,7 +29,7 @@ export function Journey() {
   const s = db.session;
   const [pick, setPick] = useState<string | null>(null);
 
-  if (!ready) return <div className="mx-auto max-w-3xl px-5 py-24 text-center text-ink-soft">Carregando sua jornada…</div>;
+  if (!ready) return <JourneySkeleton />;
 
   if (!s) {
     return (

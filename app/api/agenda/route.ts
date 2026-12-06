@@ -84,9 +84,11 @@ export async function POST(req: Request) {
     if (!acc?.isMember) return bad("Matrícula não encontrada.", 404);
     const e = acc.e;
     if (e.status !== "ativa") return bad("A matrícula ainda não está ativa.", 409);
-    const c = await context(ctx, e);
-    const { data: prog } = await ctx.db.from("programs").select("id").eq("id", e.program_id).single();
-    const { data: tmpl } = await ctx.db.from("program_sessions_template").select("no").eq("program_id", prog!.id).order("no");
+    // A matrícula já tem o id do programa: as duas leituras saem juntas, sem buscar o programa antes.
+    const [c, { data: tmpl }] = await Promise.all([
+      context(ctx, e),
+      ctx.db.from("program_sessions_template").select("no").eq("program_id", e.program_id).order("no"),
+    ]);
     const mine = c.appointments.filter((a) => a.enrollmentId === e.id);
     const taken = new Set(mine.map((a) => a.sessionNo));
     const free = (tmpl ?? []).map((s) => s.no as number).filter((n) => !taken.has(n));

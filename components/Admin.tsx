@@ -9,8 +9,9 @@ import { iconKeys } from "./ProgramIcon";
 import { actions, apptsOf, creditsOf, useDB, useReady } from "@/lib/store";
 import { brl, uid } from "@/lib/format";
 import { fmtShort, parseLocal } from "@/lib/agenda";
-import type { Approval, Program, Settings, Therapist } from "@/lib/types";
+import type { Approval, Program, Settings, Therapist, Track } from "@/lib/types";
 import { readMeet, writeMeet } from "@/lib/catalog";
+import { PanelSkeleton } from "./Skeleton";
 
 const TABS = ["Visão geral", "Aprovações", "Matrículas", "Pagamentos", "Programas", "Equipe e agenda", "Configurações", "Registros"] as const;
 type Tab = (typeof TABS)[number];
@@ -21,7 +22,7 @@ export function Admin() {
   const [tab, setTab] = useState<Tab>("Visão geral");
   const pending = db.approvals.filter((a) => a.status === "pendente").length;
 
-  if (!ready) return <div className="px-5 py-24 text-center text-ink-soft">Carregando…</div>;
+  if (!ready) return <PanelSkeleton />;
   if (db.session?.role !== "admin")
     return <Gate title="Área da administração" text="Entre com a conta de administração para continuar." cta="Entrar" href="/entrar" />;
 
@@ -201,15 +202,31 @@ function exportCsv(rows: string[][], file: string) {
   URL.revokeObjectURL(url);
 }
 
+/** Lista longa em páginas: mostra `size` itens e um botão para carregar mais (a tela não desenha centenas de linhas de uma vez). */
+function usePaged<T>(list: T[], size = 30) {
+  const [n, setN] = useState(size);
+  const more = list.length - n;
+  const button = more > 0 ? (
+    <div className="mt-4 flex justify-center">
+      <button type="button" className="btn btn-ghost btn-sm text-emerald" onClick={() => setN((x) => x + size)}>
+        Mostrar mais {Math.min(size, more)} <span className="text-ink-soft">({more} restantes)</span>
+      </button>
+    </div>
+  ) : null;
+  return { items: list.slice(0, n), button };
+}
+
 function Enrollments() {
   const db = useDB();
   const actor = db.session?.name ?? "admin";
   const [open, setOpen] = useState<string | null>(null);
   const [delta, setDelta] = useState(1);
   const [reason, setReason] = useState("");
+  const page = usePaged(db.enrollments);
   return (
     <div>
-      <div className="mb-4 flex justify-end">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <p className="text-sm text-ink-soft">{db.enrollments.length} matrícula{db.enrollments.length === 1 ? "" : "s"}</p>
         <button
           className="btn btn-ghost btn-sm text-emerald"
           onClick={() =>
@@ -223,7 +240,7 @@ function Enrollments() {
         </button>
       </div>
       <ul className="divide-y divide-line border-y border-line">
-        {db.enrollments.map((e) => (
+        {page.items.map((e) => (
           <li key={e.id} className="py-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -268,12 +285,15 @@ function Enrollments() {
           </li>
         ))}
       </ul>
+      {page.button}
     </div>
   );
 }
 
 function Payments() {
   const db = useDB();
+  const page = usePaged(db.payments);
+  const nameOf = new Map(db.enrollments.map((e) => [e.id, e.clientName]));
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[640px] text-left text-sm">
@@ -287,9 +307,9 @@ function Payments() {
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
-          {db.payments.map((p) => (
+          {page.items.map((p) => (
             <tr key={p.id}>
-              <td className="py-3 pr-3">{db.enrollments.find((e) => e.id === p.enrollmentId)?.clientName}<span className="block text-xs text-ink-soft">{p.externalId}</span></td>
+              <td className="py-3 pr-3">{nameOf.get(p.enrollmentId)}<span className="block text-xs text-ink-soft">{p.externalId}</span></td>
               <td className="pr-3">{p.method.replace("_", " ")}{p.installments > 1 && ` ${p.installments}x`}</td>
               <td className="tabular pr-3 text-right">{brl(p.amountCents)}</td>
               <td className="pr-3">{p.status.replace("_", " ")}</td>
@@ -301,6 +321,7 @@ function Payments() {
           ))}
         </tbody>
       </table>
+      {page.button}
     </div>
   );
 }
@@ -316,7 +337,7 @@ function blankProgram(order: number, trackId: string): Program {
     audience: "",
     objectives: [""],
     promise: "",
-    priceCents: 100000,
+    priceCents: 180000,
     maxInstallments: 12,
     sessionMinutes: 50,
     active: false,
@@ -326,47 +347,147 @@ function blankProgram(order: number, trackId: string): Program {
   };
 }
 
+const slugify = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
 function Programs() {
   const db = useDB();
   const [editing, setEditing] = useState<Program | null>(null);
-  if (editing) return <ProgramEditor key={editing.id} initial={editing} onClose={() => setEditing(null)} />;
+  const [trackEdit, setTrackEdit] = useState<Track | null>(null);
+  const [q, setQ] = useState("");
+  const [msg, setMsg] = useState("");
+  const done = (m: string) => { setEditing(null); setTrackEdit(null); setMsg(m); setTimeout(() => setMsg(""), 4000); };
+  if (editing) return <ProgramEditor key={editing.id} initial={editing} onClose={(m) => (m ? done(m) : setEditing(null))} />;
+  if (trackEdit) return <TrackEditor initial={trackEdit} onClose={(m) => (m ? done(m) : setTrackEdit(null))} />;
+  const term = q.trim().toLowerCase();
+  const list = [...db.programs].sort((a, b) => a.order - b.order).filter((p) => !term || `${p.name} ${p.slug}`.toLowerCase().includes(term));
+  const enrolled = (id: string) => db.enrollments.filter((e) => e.programId === id && e.status === "ativa").length;
   return (
-    <div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-ink-soft">Nomes, preços e os 8 encontros são editáveis aqui, sem mexer em código.</p>
+    <div className="space-y-8">
+      {msg && <p role="status" className="rounded-2xl border border-ok/40 bg-emerald-soft/60 p-4 text-sm font-semibold text-emerald">{msg}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="max-w-xl text-sm text-ink-soft">Nomes, preços, textos e os encontros de cada jornada são editáveis aqui. As mudanças valem no site assim que você salva.</p>
         <button className="btn btn-primary btn-sm" onClick={() => setEditing(blankProgram(db.programs.length + 1, db.tracks[0].id))}>
           <Plus size={16} aria-hidden /> Novo programa
         </button>
       </div>
+      <div>
+        <label htmlFor="busca-prog" className="sr-only">Buscar programa</label>
+        <input id="busca-prog" type="search" className="field sm:max-w-sm" placeholder="Buscar programa…" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
       <ul className="divide-y divide-line border-y border-line">
-        {db.programs.map((p) => (
+        {list.map((p) => (
           <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-            <div>
+            <div className="min-w-0">
               <p className="font-display text-2xl text-emerald">{p.name}</p>
               <p className="text-sm text-ink-soft">
-                {db.tracks.find((t) => t.id === p.trackId)?.name} · {brl(p.priceCents)} · {p.active ? "ativo" : "oculto"}
+                {db.tracks.find((t) => t.id === p.trackId)?.name} · {p.sessions.length} encontros · {brl(p.priceCents)} ·{" "}
+                <span className={p.active ? "text-ok" : "text-ink-soft"}>{p.active ? "no site" : "oculto"}</span>
+                {enrolled(p.id) > 0 && <> · {enrolled(p.id)} em andamento</>}
                 {p.draft && <span className="ml-2 rounded-full bg-gold-pale px-2 py-0.5 text-xs text-gold-deep">texto provisório</span>}
               </p>
             </div>
-            <button className="btn btn-ghost btn-sm text-emerald" onClick={() => setEditing(structuredClone(p))}>Editar</button>
+            <div className="flex flex-wrap gap-1">
+              {p.active && <a href={`/programas/${p.slug}`} target="_blank" rel="noopener" className="btn btn-ghost btn-sm text-ink-soft">Ver no site</a>}
+              <button className="btn btn-ghost btn-sm text-ink-soft" onClick={() => setEditing({ ...structuredClone(p), id: uid("prog"), slug: `${p.slug}-copia`, name: `${p.name} (cópia)`, active: false, order: db.programs.length + 1 })}>
+                Duplicar
+              </button>
+              <button className="btn btn-ghost btn-sm text-emerald" onClick={() => setEditing(structuredClone(p))}>Editar</button>
+            </div>
           </li>
         ))}
+        {list.length === 0 && <li className="py-6 text-center text-sm text-ink-soft">Nenhum programa com esse nome.</li>}
       </ul>
+      <section>
+        <h2 className="text-3xl text-emerald">Trilhas</h2>
+        <p className="mt-1 text-sm text-ink-soft">Os grupos que organizam os programas na página inicial.</p>
+        <ul className="mt-4 divide-y divide-line border-y border-line">
+          {db.tracks.map((t) => (
+            <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <p className="font-semibold">{t.name}</p>
+                <p className="truncate text-sm text-ink-soft">{t.summary}</p>
+              </div>
+              <button className="btn btn-ghost btn-sm text-emerald" onClick={() => setTrackEdit(structuredClone(t))}>Editar</button>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }
 
-function ProgramEditor({ initial, onClose }: { initial: Program; onClose: () => void }) {
+/** Avisa antes de sair da página com alterações não salvas. */
+function useUnsavedGuard(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return;
+    const h = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener("beforeunload", h);
+    return () => window.removeEventListener("beforeunload", h);
+  }, [dirty]);
+}
+
+function TrackEditor({ initial, onClose }: { initial: Track; onClose: (msg?: string) => void }) {
+  const [t, setT] = useState(initial);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const dirty = JSON.stringify(t) !== JSON.stringify(initial);
+  useUnsavedGuard(dirty);
+  return (
+    <form className="max-w-2xl space-y-5" onSubmit={async (e) => {
+      e.preventDefault();
+      if (!t.name.trim()) return setErr("Informe o nome da trilha.");
+      setBusy(true);
+      const r = await actions.saveTrack({ ...t, name: t.name.trim(), summary: t.summary.trim() });
+      setBusy(false);
+      if (!r.ok) return setErr(`Não foi possível salvar: ${r.error}`);
+      onClose("Trilha salva.");
+    }}>
+      <h2 className="text-3xl text-emerald">Trilha: {initial.name}</h2>
+      <div>
+        <label className="label" htmlFor="t-name">Nome</label>
+        <input id="t-name" className="field" value={t.name} onChange={(e) => setT({ ...t, name: e.target.value })} />
+      </div>
+      <div>
+        <label className="label" htmlFor="t-sum">Resumo</label>
+        <textarea id="t-sum" rows={3} className="field" value={t.summary} onChange={(e) => setT({ ...t, summary: e.target.value })} />
+      </div>
+      {err && <p role="alert" className="text-sm text-danger">{err}</p>}
+      <div className="flex gap-3">
+        <button className="btn btn-primary" disabled={busy || !dirty}>{busy ? "Salvando…" : "Salvar trilha"}</button>
+        <button type="button" className="btn btn-ghost text-ink-soft" onClick={() => (!dirty || confirm("Descartar as alterações?")) && onClose()}>Cancelar</button>
+      </div>
+    </form>
+  );
+}
+
+function ProgramEditor({ initial, onClose }: { initial: Program; onClose: (msg?: string) => void }) {
   const db = useDB();
   const [p, setP] = useState<Program>(initial);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const isExisting = db.programs.some((x) => x.id === initial.id);
+  const active = db.enrollments.filter((e) => e.programId === initial.id && e.status === "ativa").length;
+  const dirty = JSON.stringify(p) !== JSON.stringify(initial);
+  useUnsavedGuard(dirty);
   const set = <K extends keyof Program>(k: K, v: Program[K]) => setP((x) => ({ ...x, [k]: v }));
-  const T = (label: string, k: "name" | "slug" | "tagline" | "promise", textarea = false, ro = false) => (
+  const renumber = (list: Program["sessions"]) => list.map((s, i) => ({ ...s, no: i + 1 }));
+  const setS = (i: number, k: "theme" | "goal" | "task" | "material", v: string) =>
+    set("sessions", p.sessions.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  const move = (i: number, d: -1 | 1) => {
+    const list = [...p.sessions];
+    [list[i], list[i + d]] = [list[i + d], list[i]];
+    set("sessions", renumber(list));
+  };
+  const removeAt = (i: number) => {
+    const s = p.sessions[i];
+    if ((s.theme || s.goal || s.task) && !confirm(`Remover o encontro ${s.no}${s.theme ? ` (${s.theme})` : ""}?`)) return;
+    set("sessions", renumber(p.sessions.filter((_, j) => j !== i)));
+  };
+  const T = (label: string, k: "name" | "slug" | "tagline" | "promise", textarea = false, ro = false, hint?: string) => (
     <div>
       <label className="label" htmlFor={`f-${k}`}>{label}</label>
       {textarea ? <textarea id={`f-${k}`} rows={2} className="field" value={p[k]} onChange={(e) => set(k, e.target.value)} /> : <input id={`f-${k}`} className="field" readOnly={ro} value={p[k]} onChange={(e) => set(k, e.target.value)} />}
+      {hint && <p className="hint">{hint}</p>}
     </div>
   );
   return (
@@ -374,19 +495,29 @@ function ProgramEditor({ initial, onClose }: { initial: Program; onClose: () => 
       className="space-y-6"
       onSubmit={async (e) => {
         e.preventDefault();
-        const slug = p.slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+        const slug = slugify(p.slug);
         if (!slug || !p.name.trim()) return setErr("Informe o nome e o endereço do programa.");
+        if (!isExisting && db.programs.some((x) => x.slug === slug)) return setErr("Já existe um programa com esse endereço. Troque o endereço.");
+        if (p.sessions.length === 0) return setErr("O programa precisa de pelo menos 1 encontro.");
+        if (p.sessions.some((s) => !s.theme.trim())) return setErr("Dê um tema a todos os encontros (ou remova os vazios).");
+        if (p.priceCents < 500) return setErr("O preço mínimo é R$ 5,00.");
+        if (isExisting && active > 0 && p.sessions.length < initial.sessions.length &&
+          !confirm(`Há ${active} pessoa(s) fazendo este programa. Reduzir de ${initial.sessions.length} para ${p.sessions.length} encontros muda a jornada delas. Continuar?`)) return;
         setBusy(true);
-        const r = await actions.saveProgram({ ...p, id: isExisting ? p.id : slug, draft: false, slug, objectives: p.objectives.filter(Boolean) });
+        const r = await actions.saveProgram({ ...p, id: isExisting ? p.id : slug, draft: false, slug, objectives: p.objectives.map((o) => o.trim()).filter(Boolean), sessions: renumber(p.sessions) });
         setBusy(false);
         if (!r.ok) return setErr(`Não foi possível salvar: ${r.error}`);
-        onClose();
+        onClose(`“${p.name}” salvo.`);
       }}
     >
-      <h2 className="text-3xl text-emerald">{initial.name}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-3xl text-emerald">{isExisting ? initial.name : "Novo programa"}</h2>
+        {dirty && <span className="rounded-full bg-gold-pale px-3 py-1 text-xs font-semibold text-gold-deep">Alterações não salvas</span>}
+      </div>
+      {active > 0 && <p className="rounded-2xl border border-gold/50 bg-gold-pale/40 p-4 text-sm">{active} pessoa(s) estão fazendo este programa agora: mudanças nos encontros aparecem na jornada delas.</p>}
       <div className="grid gap-4 md:grid-cols-2">
         {T("Nome comercial", "name")}
-        {T("Endereço (slug)", "slug", false, isExisting)}
+        {T("Endereço (slug)", "slug", false, isExisting, isExisting ? "O endereço não muda depois de criado (links já enviados continuam funcionando)." : "Aparece no link: centralaurora.com.br/programas/…")}
       </div>
       {T("Frase de apresentação", "tagline")}
       <div>
@@ -398,7 +529,7 @@ function ProgramEditor({ initial, onClose }: { initial: Program; onClose: () => 
         <textarea id="f-obj" rows={4} className="field" value={p.objectives.join("\n")} onChange={(e) => set("objectives", e.target.value.split("\n"))} />
       </div>
       {T("Promessa", "promise", true)}
-      <div className="grid gap-4 sm:grid-cols-3 md:grid-cols-6">
+      <div className="grid gap-4 sm:grid-cols-3 md:grid-cols-7">
         <div className="md:col-span-2">
           <label className="label" htmlFor="f-tr">Trilha</label>
           <select id="f-tr" className="field" value={p.trackId} onChange={(e) => set("trackId", e.target.value)}>
@@ -414,17 +545,24 @@ function ProgramEditor({ initial, onClose }: { initial: Program; onClose: () => 
         </div>
         <div>
           <label className="label" htmlFor="f-pr">Preço (R$)</label>
-          <input id="f-pr" type="number" min={0} step="0.01" className="field tabular" value={p.priceCents / 100} onChange={(e) => set("priceCents", Math.round(Number(e.target.value) * 100))} />
+          <input id="f-pr" type="number" min={5} step="0.01" className="field tabular" value={p.priceCents / 100} onChange={(e) => set("priceCents", Math.round(Number(e.target.value) * 100))} />
         </div>
         <div>
-          <label className="label" htmlFor="f-ip">Parcelas</label>
-          <input id="f-ip" type="number" min={1} max={12} className="field tabular" value={p.maxInstallments} onChange={(e) => set("maxInstallments", Number(e.target.value))} />
+          <label className="label" htmlFor="f-ip">Mensalidades</label>
+          <input id="f-ip" type="number" min={1} max={12} className="field tabular" value={p.maxInstallments} onChange={(e) => set("maxInstallments", Math.min(12, Math.max(1, Number(e.target.value) || 1)))} />
         </div>
         <div>
           <label className="label" htmlFor="f-dm">Minutos</label>
           <input id="f-dm" type="number" min={30} className="field tabular" value={p.sessionMinutes} onChange={(e) => set("sessionMinutes", Number(e.target.value))} />
         </div>
+        <div>
+          <label className="label" htmlFor="f-ord">Ordem</label>
+          <input id="f-ord" type="number" min={1} className="field tabular" value={p.order} onChange={(e) => set("order", Number(e.target.value))} />
+        </div>
       </div>
+      <p className="-mt-3 text-xs text-ink-soft">
+        No site: {p.maxInstallments}x de {brl(Math.ceil(p.priceCents / Math.max(1, p.maxInstallments)))} no cartão · {brl(Math.round(p.priceCents * (1 - (db.settings.pixDiscountPct ?? 0) / 100)))} no Pix.
+      </p>
       <div className="flex flex-wrap items-center gap-6">
         <div>
           <label className="label" htmlFor="f-ic">Ícone</label>
@@ -437,27 +575,47 @@ function ProgramEditor({ initial, onClose }: { initial: Program; onClose: () => 
         </label>
       </div>
       <fieldset>
-        <legend className="mb-3 font-display text-2xl text-emerald">Os 8 encontros</legend>
-        <div className="space-y-4">
+        <legend className="mb-3 font-display text-2xl text-emerald">Os {p.sessions.length} encontros da jornada</legend>
+        <ol className="space-y-4">
           {p.sessions.map((s, i) => (
-            <div key={s.no} className="grid gap-3 rounded-2xl border border-line p-4 md:grid-cols-[2.5rem_1fr_1fr]">
-              <span className="font-display text-3xl text-gold-deep">{s.no}</span>
-              <div className="space-y-2">
-                <input aria-label={`Tema do encontro ${s.no}`} className="field" placeholder="Tema" value={s.theme} onChange={(e) => set("sessions", p.sessions.map((x, j) => (j === i ? { ...x, theme: e.target.value } : x)))} />
-                <input aria-label={`Objetivo do encontro ${s.no}`} className="field" placeholder="Objetivo" value={s.goal} onChange={(e) => set("sessions", p.sessions.map((x, j) => (j === i ? { ...x, goal: e.target.value } : x)))} />
+            <li key={i} className="rounded-2xl border border-line p-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <span className="font-display text-3xl text-gold-deep">{s.no}</span>
+                <div className="flex gap-1">
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Subir o encontro ${s.no}`}>↑</button>
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={i === p.sessions.length - 1} onClick={() => move(i, 1)} aria-label={`Descer o encontro ${s.no}`}>↓</button>
+                  <button type="button" className="btn btn-ghost btn-sm text-danger" onClick={() => removeAt(i)} aria-label={`Remover o encontro ${s.no}`}>Remover</button>
+                </div>
               </div>
-              <div className="space-y-2">
-                <input aria-label={`Tarefa do encontro ${s.no}`} className="field" placeholder="Tarefa entre encontros" value={s.task} onChange={(e) => set("sessions", p.sessions.map((x, j) => (j === i ? { ...x, task: e.target.value } : x)))} />
-                <input aria-label={`Material do encontro ${s.no}`} className="field" placeholder="Material" value={s.material} onChange={(e) => set("sessions", p.sessions.map((x, j) => (j === i ? { ...x, material: e.target.value } : x)))} />
+              <div className="grid gap-3 md:grid-cols-2">
+                <div>
+                  <label className="label" htmlFor={`s${i}-t`}>Tema</label>
+                  <input id={`s${i}-t`} className="field" value={s.theme} onChange={(e) => setS(i, "theme", e.target.value)} />
+                </div>
+                <div>
+                  <label className="label" htmlFor={`s${i}-m`}>Material <span className="font-normal text-ink-soft">(opcional)</span></label>
+                  <input id={`s${i}-m`} className="field" value={s.material} onChange={(e) => setS(i, "material", e.target.value)} />
+                </div>
+                <div>
+                  <label className="label" htmlFor={`s${i}-g`}>Objetivo</label>
+                  <textarea id={`s${i}-g`} rows={2} className="field" value={s.goal} onChange={(e) => setS(i, "goal", e.target.value)} />
+                </div>
+                <div>
+                  <label className="label" htmlFor={`s${i}-k`}>Tarefa entre encontros</label>
+                  <textarea id={`s${i}-k`} rows={2} className="field" value={s.task} onChange={(e) => setS(i, "task", e.target.value)} />
+                </div>
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ol>
+        <button type="button" className="btn btn-ghost btn-sm mt-4 text-emerald" onClick={() => set("sessions", renumber([...p.sessions, { no: 0, theme: "", goal: "", task: "", material: "" }]))}>
+          <Plus size={16} aria-hidden /> Adicionar encontro
+        </button>
       </fieldset>
       {err && <p role="alert" className="text-sm text-danger">{err}</p>}
-      <div className="flex gap-3">
-        <button className="btn btn-primary" disabled={busy}>{busy ? "Salvando…" : "Salvar programa"}</button>
-        <button type="button" className="btn btn-ghost text-ink-soft" onClick={onClose}>Cancelar</button>
+      <div className="sticky bottom-0 -mx-5 flex gap-3 border-t border-line bg-paper/95 px-5 py-4 backdrop-blur">
+        <button className="btn btn-primary" disabled={busy || !dirty}>{busy ? "Salvando…" : "Salvar programa"}</button>
+        <button type="button" className="btn btn-ghost text-ink-soft" onClick={() => (!dirty || confirm("Descartar as alterações?")) && onClose()}>Cancelar</button>
       </div>
     </form>
   );
@@ -683,8 +841,11 @@ function WhatsAppConnect() {
 
 function Logs() {
   const db = useDB();
+  const mails = usePaged(db.outbox, 12);
+  const audit = usePaged(db.audit, 30);
   return (
     <div className="space-y-10">
+      {db.session?.real && <Vitals />}
       <section>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-3xl text-emerald">{db.session?.real ? "E-mails registrados" : "E-mails enviados (simulação)"}</h2>
@@ -694,7 +855,7 @@ function Logs() {
         </div>
         <ul className="mt-4 divide-y divide-line border-y border-line text-sm">
           {db.outbox.length === 0 && <li className="py-4 text-ink-soft">Nenhum e-mail ainda.</li>}
-          {db.outbox.slice(0, 12).map((m) => (
+          {mails.items.map((m) => (
             <li key={m.id} className="py-3">
               <p className="font-semibold">{m.subject}</p>
               <p className="text-ink-soft">Para {m.to}</p>
@@ -702,20 +863,66 @@ function Logs() {
             </li>
           ))}
         </ul>
+        {mails.button}
       </section>
       <section>
         <h2 className="text-3xl text-emerald">Registro de ações</h2>
         <ul className="mt-4 divide-y divide-line border-y border-line text-sm">
           {db.audit.length === 0 && <li className="py-4 text-ink-soft">Nenhuma ação registrada.</li>}
-          {db.audit.slice(0, 30).map((a) => (
+          {audit.items.map((a) => (
             <li key={a.id} className="flex flex-wrap justify-between gap-2 py-2.5">
               <span><strong>{a.action}</strong> · {a.detail}</span>
               <span className="text-ink-soft">{a.actor} · {new Date(a.at).toLocaleString("pt-BR")}</span>
             </li>
           ))}
         </ul>
+        {audit.button}
       </section>
     </div>
   );
 }
 
+
+/* Velocidade medida nos aparelhos de quem usa o site (Core Web Vitals, percentil 75 dos últimos 7 dias). */
+const VITALS: Record<string, { label: string; good: number; poor: number; unit: "ms" | "" }> = {
+  LCP: { label: "Carregamento (LCP)", good: 2500, poor: 4000, unit: "ms" },
+  INP: { label: "Resposta ao toque (INP)", good: 200, poor: 500, unit: "ms" },
+  CLS: { label: "Estabilidade visual (CLS)", good: 0.1, poor: 0.25, unit: "" },
+  FCP: { label: "Primeiro conteúdo (FCP)", good: 1800, poor: 3000, unit: "ms" },
+  TTFB: { label: "Resposta do servidor (TTFB)", good: 800, poor: 1800, unit: "ms" },
+};
+function Vitals() {
+  const [rows, setRows] = useState<{ name: string; device: string; n: number; p75: number; good: number }[] | null>(null);
+  useEffect(() => {
+    fetch("/api/vitals", { cache: "no-store", signal: AbortSignal.timeout(15_000) }).then((r) => r.json()).then((j) => setRows(j.rows ?? [])).catch(() => setRows([]));
+  }, []);
+  const fmtV = (k: string, v: number) => (VITALS[k].unit ? (v >= 1000 ? `${(v / 1000).toFixed(1)} s` : `${Math.round(v)} ms`) : v.toFixed(2));
+  return (
+    <section>
+      <h2 className="text-3xl text-emerald">Velocidade real</h2>
+      <p className="mt-1 text-sm text-ink-soft">Medida nos aparelhos de quem visitou o site nos últimos 7 dias (75% das visitas foram iguais ou melhores).</p>
+      {rows === null ? <p className="mt-4 text-sm text-ink-soft">Carregando…</p> : rows.length === 0 ? <p className="mt-4 text-sm text-ink-soft">Ainda sem medições.</p> : (
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[520px] text-left text-sm">
+            <thead className="border-b border-line text-ink-soft"><tr><th className="py-2 pr-3 font-semibold">Métrica</th><th className="pr-3 font-semibold">Aparelho</th><th className="pr-3 text-right font-semibold">p75</th><th className="pr-3 text-right font-semibold">Boas</th><th className="text-right font-semibold">Medições</th></tr></thead>
+            <tbody className="divide-y divide-line">
+              {rows.filter((r) => VITALS[r.name]).map((r) => {
+                const v = VITALS[r.name];
+                const tone = r.p75 <= v.good ? "text-emerald" : r.p75 <= v.poor ? "text-gold-deep" : "text-danger";
+                return (
+                  <tr key={r.name + r.device}>
+                    <td className="py-2.5 pr-3">{v.label}</td>
+                    <td className="pr-3">{r.device === "mobile" ? "Celular" : "Computador"}</td>
+                    <td className={`tabular pr-3 text-right font-semibold ${tone}`}>{fmtV(r.name, r.p75)}</td>
+                    <td className="tabular pr-3 text-right">{r.good}%</td>
+                    <td className="tabular text-right">{r.n}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

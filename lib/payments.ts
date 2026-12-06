@@ -1,8 +1,7 @@
 import type { PaymentMethod, Settings } from "./types";
 
 /**
- * Adapter de gateway. O gateway real (Mercado Pago, Asaas, Efí…) ainda será definido a partir
- * do código legado; por enquanto o `mockGateway` simula cobranças para o fluxo funcionar de ponta a ponta.
+ * Gateway simulado, usado só no modo demonstração (dados locais). O real é o Mercado Pago (lib/mercadopago.ts).
  * Em produção, a fonte de verdade é o webhook do gateway — o polling só atualiza a tela.
  */
 export interface Charge {

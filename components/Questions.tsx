@@ -31,10 +31,13 @@ export function Questions({ enrollmentId, memberEmail, as, therapistName }: { en
     if (!body || busy) return;
     setBusy(true);
     setErr("");
+    setText(""); // a mensagem já aparece na conversa enquanto vai para o servidor
     const r = await actions.sendMessage(enrollmentId, body, as === "terapeuta" ? memberEmail : undefined);
     setBusy(false);
-    if (!r.ok) return setErr(r.error ?? "Não foi possível enviar.");
-    setText("");
+    if (!r.ok) {
+      setText(body); // devolve o texto para tentar de novo
+      return setErr(r.error ?? "Não foi possível enviar.");
+    }
     setRisk(!!r.risk);
   }
 
@@ -58,7 +61,7 @@ export function Questions({ enrollmentId, memberEmail, as, therapistName }: { en
               <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm ${mine ? "bg-emerald text-paper" : "bg-paper-deep/80 text-ink"}`}>
                 <p className="whitespace-pre-line">{m.body}</p>
                 <p className={`mt-1 text-[0.7rem] ${mine ? "text-paper/65" : "text-ink-soft"}`}>
-                  {m.authorRole === "terapeuta" ? "Psicanalista" : "Cliente"} · {fmt(m.createdAt)}
+                  {m.authorRole === "terapeuta" ? "Psicanalista" : "Cliente"} · {m.pending ? "enviando…" : fmt(m.createdAt)}
                 </p>
               </div>
             </li>

@@ -3,12 +3,17 @@
 import { useEffect } from "react";
 import { actions, useDB } from "@/lib/store";
 import { fetchCatalog } from "@/lib/catalog";
+import { coalesce } from "@/lib/coalesce";
 import type { Role } from "@/lib/types";
+
+const readSession = coalesce(() => fetch("/api/auth/session").then((r) => r.json() as Promise<{ signedIn: boolean }>));
 
 /** Mantém o catálogo e a sessão do navegador alinhados ao servidor. */
 export function AuthSync() {
-  const email = useDB().session?.email;
-  const real = useDB().session?.real;
+  const session = useDB().session;
+  const real = session?.real;
+  // O catálogo só muda para o admin (ele vê também o que está oculto): para os demais, um pedido basta.
+  const admin = !!real && session?.role === "admin";
 
   // Sessão real: lê o login do servidor e liga ao perfil/papel no servidor.
   useEffect(() => {
@@ -32,7 +37,7 @@ export function AuthSync() {
       await actions.refresh();
     }
 
-    fetch("/api/auth/session").then((r) => r.json()).then((j: { signedIn: boolean }) => { if (!cancelled) void apply(j.signedIn); }).catch(() => { void actions.refresh(); });
+    readSession().then((j) => { if (!cancelled) void apply(j.signedIn); }).catch(() => { void actions.refresh(); });
     return () => {
       cancelled = true;
     };
@@ -47,14 +52,14 @@ export function AuthSync() {
     return () => clearInterval(t);
   }, [real]);
 
-  // Catálogo: do banco, de novo quando o login muda (o admin enxerga também os programas ocultos).
+  // Catálogo: do banco; de novo só quando entra ou sai um admin.
   useEffect(() => {
     let alive = true;
     fetchCatalog().then((c) => alive && c && actions.setCatalog(c));
     return () => {
       alive = false;
     };
-  }, [email, real]);
+  }, [admin]);
 
   return null;
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { KeyRound } from "lucide-react";
 import { fmtCpf, validCpf } from "@/lib/format";
+import { FormSkeleton } from "@/components/Skeleton";
 
 type Info =
   | { kind: "loading" }
@@ -71,7 +72,7 @@ export default function Senha() {
       </Shell>
     );
   }
-  if (info.kind === "loading") return <Shell title="Senha de acesso"><p className="text-ink-soft">Carregando…</p></Shell>;
+  if (info.kind === "loading") return <Shell title="Senha de acesso"><FormSkeleton /></Shell>;
   if (info.kind === "erro") {
     return (
       <Shell title="Senha de acesso">

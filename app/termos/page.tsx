@@ -22,7 +22,7 @@ export default function Termos() {
 
       <H>3. Preço e pagamento</H>
       <p>
-        O preço é o exibido no momento da compra. O Pix automático tem o desconto informado no site; o cartão pode ser parcelado em até 12x, e o valor das parcelas já inclui a taxa do cartão. Os pagamentos são processados pelo Asaas. Os encontros são liberados após a confirmação do pagamento.
+        O preço é o exibido no momento da compra. O Pix à vista tem o desconto informado no site. No cartão de crédito, o valor é dividido em até 12 mensalidades sem juros, cobradas uma por mês; a cobrança termina sozinha depois da última mensalidade. Os pagamentos são processados pelo Mercado Pago. Os encontros são liberados após a confirmação do pagamento.
       </p>
 
       <H>4. Agendamento, remarcação e faltas</H>

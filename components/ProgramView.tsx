@@ -5,6 +5,7 @@ import { ArrowLeft, Check, Clock, Video } from "lucide-react";
 import { useDB, useReady } from "@/lib/store";
 import { Price } from "./Price";
 import { ProgramIcon } from "./ProgramIcon";
+import { ProgramSkeleton } from "./Skeleton";
 
 export function ProgramView({ slug }: { slug: string }) {
   const db = useDB();
@@ -14,14 +15,13 @@ export function ProgramView({ slug }: { slug: string }) {
   const therapists = p ? db.therapists.filter((t) => t.programIds === "all" || t.programIds.includes(p.id)) : [];
 
   if (!p || !track) {
+    if (!ready) return <ProgramSkeleton />;
     return (
       <section className="mx-auto max-w-xl px-5 py-24 text-center">
-        <h1 className="text-4xl text-emerald">{ready ? "Programa não encontrado" : "Carregando…"}</h1>
-        {ready && (
-          <Link href="/#programas" className="btn btn-primary mt-8">
-            Ver todos os programas
-          </Link>
-        )}
+        <h1 className="text-4xl text-emerald">Programa não encontrado</h1>
+        <Link href="/#programas" className="btn btn-primary mt-8">
+          Ver todos os programas
+        </Link>
       </section>
     );
   }

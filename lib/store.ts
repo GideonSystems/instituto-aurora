@@ -1,12 +1,13 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { coalesce } from "./coalesce";
 import { baseDB } from "./seed";
 import { demoData } from "./demo";
 import { gateway, feeFor } from "./payments";
 import { creditsAvailable, localISO, newMeetUrl, parseLocal, withinFreeChange } from "./agenda";
 import { hasRisk, uid } from "./format";
-import { writeHolidays, writeProgram, writeSettings, writeTherapist, type Catalog } from "./catalog";
+import { writeHolidays, writeProgram, writeSettings, writeTherapist, writeTrack, type Catalog } from "./catalog";
 import type {
   Appointment,
   Approval,
@@ -21,6 +22,7 @@ import type {
   Session,
   Settings,
   Therapist,
+  Track,
 } from "./types";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -135,7 +137,7 @@ export const fmtWhen = (iso: string) =>
 /** Chama a API do servidor e, se deu certo, recarrega os dados reais. */
 async function remote(url: string, body: unknown): Promise<{ ok: boolean; error?: string; [k: string]: unknown }> {
   try {
-    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) return { ok: false, error: data.error ?? "Algo deu errado. Tente de novo." };
     await actions.refresh();
@@ -144,6 +146,24 @@ async function remote(url: string, body: unknown): Promise<{ ok: boolean; error?
     return { ok: false, error: "Sem conexão. Verifique a internet e tente de novo." };
   }
 }
+let lastMe = "";
+const pullMe = coalesce(async () => {
+  try {
+    const r = await fetch("/api/me", { cache: "no-store", signal: AbortSignal.timeout(15_000) });
+    // A cada 20s quase sempre volta o mesmo: se nada mudou, não mexe no estado e nenhuma tela redesenha.
+    const text = r.ok ? await r.text() : "";
+    if (text && text !== lastMe) {
+      lastMe = text;
+      actions.setServerData(JSON.parse(text));
+    }
+  } catch {
+    /* sem rede: mantém o que já está na tela */
+  }
+  if (!synced) {
+    synced = true;
+    emit();
+  }
+}, { rerun: true });
 const isReal = () => state.session?.real === true;
 export type ActResult = { ok: boolean; error?: string; result?: "ok" | "aprovacao"; risk?: boolean };
 
@@ -176,6 +196,7 @@ export const actions = {
     return null;
   },
   logout() {
+    lastMe = "";
     if (state.session?.real) {
       // Sai da conta real: descarta os dados dela da memória e volta à demonstração local.
       const keep = { tracks: state.tracks, programs: state.programs, therapists: state.therapists, holidays: state.holidays, settings: state.settings };
@@ -209,18 +230,10 @@ export const actions = {
       Object.assign(d, data);
     });
   },
+  /** Várias chamadas ao mesmo tempo (login, atualização a cada 20s, depois de cada ação) viram uma só ida ao servidor. */
   async refresh() {
     if (!state.session?.real) return;
-    try {
-      const r = await fetch("/api/me", { cache: "no-store" });
-      if (r.ok) actions.setServerData(await r.json());
-    } catch {
-      /* sem rede: mantém o que já está na tela */
-    }
-    if (!synced) {
-      synced = true;
-      emit();
-    }
+    await pullMe();
   },
   resetDemo() {
     loaded = true;
@@ -515,7 +528,20 @@ export const actions = {
   },
   /** Canal de dúvidas. `memberEmail` é obrigatório só para a psicanalista (quem recebe a resposta). */
   async sendMessage(enrollmentId: string, body: string, memberEmail?: string): Promise<ActResult> {
-    if (isReal()) return remote("/api/messages", { enrollmentId, body, memberEmail }) as Promise<ActResult>;
+    if (isReal()) {
+      // Otimista: a mensagem aparece na conversa na hora; a versão do servidor a substitui quando os dados recarregam.
+      const tmp = uid("tmp");
+      mutate((d) => {
+        const s = d.session;
+        d.messages.push({
+          id: tmp, enrollmentId, memberEmail: memberEmail ?? s?.email ?? "",
+          authorRole: s?.role === "terapeuta" ? "terapeuta" : "cliente", body, createdAt: now(), pending: true,
+        });
+      });
+      const r = (await remote("/api/messages", { enrollmentId, body, memberEmail })) as ActResult;
+      if (!r.ok) mutate((d) => { d.messages = d.messages.filter((m) => m.id !== tmp); });
+      return r;
+    }
     mutate((d) => {
       const s = d.session;
       const me = s?.email ?? "";
@@ -566,6 +592,19 @@ export const actions = {
       if (i >= 0) d.programs[i] = p;
       else d.programs.push(p);
       audit(d, d.session?.name ?? "admin", "programa_salvo", p.name);
+    });
+    return { ok: true };
+  },
+  async saveTrack(t: Track): Promise<Result> {
+    load();
+    if (state.session?.real) {
+      const r = await writeTrack(t);
+      if (!r.ok) return r;
+    }
+    mutate((d) => {
+      const i = d.tracks.findIndex((x) => x.id === t.id);
+      if (i >= 0) d.tracks[i] = t;
+      audit(d, d.session?.name ?? "admin", "trilha_salva", t.name);
     });
     return { ok: true };
   },

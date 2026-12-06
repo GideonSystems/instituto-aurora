@@ -1,5 +1,6 @@
 import { settings as defaultSettings } from "./seed";
 import type { IconKey, Program, Settings, Therapist, Track } from "./types";
+import { coalesce } from "./coalesce";
 
 /** No navegador, o id de trilha/programa é o slug (estável entre banco, URL e código). */
 export interface Catalog {
@@ -23,8 +24,11 @@ interface TherapistRow {
   title?: string | null; credentials?: Therapist["credentials"] | null;
 }
 
-export async function fetchCatalog(): Promise<Catalog | null> {
-  const res = await fetch("/api/catalog", { cache: "no-store" }).catch(() => null);
+/** Telas que montam juntas pedem o catálogo uma vez só. */
+export const fetchCatalog = coalesce(loadCatalog);
+
+async function loadCatalog(): Promise<Catalog | null> {
+  const res = await fetch("/api/catalog", { cache: "no-store", signal: AbortSignal.timeout(15_000) }).catch(() => null);
   if (!res?.ok) return null;
   const j = await res.json();
   const tr = { data: j.tr }, pr = { data: j.pr }, tp = { data: j.tp }, th = { data: j.th }, ho = { data: j.ho }, st = { data: j.st };
@@ -98,6 +102,7 @@ async function post(body: object): Promise<Result> {
   return { ok: false, error: (await r.json().catch(() => ({}))).error ?? "Não foi possível salvar." };
 }
 export const writeProgram = (program: Program) => post({ op: "program", program });
+export const writeTrack = (track: Track) => post({ op: "track", track });
 export const writeSettings = (settings: Settings) => post({ op: "settings", settings });
 export const writeTherapist = (therapist: Therapist) => post({ op: "therapist", therapist });
 export const writeHolidays = (list: string[]) => post({ op: "holidays", list });

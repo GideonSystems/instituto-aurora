@@ -51,7 +51,7 @@ crontab deploy/crontab
 
 echo
 echo "=== PRONTO A PRIMEIRA ETAPA ==="
-echo "1) Edite /opt/aurora/.env (ASAAS_*, RESEND_API_KEY, EMAIL_FROM, ADMIN_EMAILS, ANTHROPIC_API_KEY)."
+echo "1) Edite /opt/aurora/.env (MP_ACCESS_TOKEN, MP_PUBLIC_KEY, MP_WEBHOOK_SECRET, RESEND_API_KEY, EMAIL_FROM, ADMIN_EMAILS, GEMINI_API_KEY)."
 echo "   Para o primeiro acesso sem e-mail configurado, acrescente: ALLOW_CONSOLE_CODES=1"
 echo "2) Rode: bash /opt/aurora/deploy/release.sh"
 echo "3) Depois que o DNS do domínio apontar para este servidor: certbot --nginx -d $DOMAIN -d www.$DOMAIN"

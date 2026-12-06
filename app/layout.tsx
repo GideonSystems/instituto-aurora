@@ -7,19 +7,22 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { RegisterSW } from "@/components/RegisterSW";
 import { AuthSync } from "@/components/AuthSync";
+import { WebVitals } from "@/components/WebVitals";
 import { CookieConsent } from "@/components/CookieConsent";
 import { MotionRoot } from "@/components/motion";
 
+// Fontes hospedadas no próprio site (WOFF2, sem chamar o Google) e na versão variável:
+// um arquivo cobre todos os pesos, em vez de um arquivo por peso.
 const display = Cormorant_Garamond({
   variable: "--font-cormorant",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
   style: ["normal", "italic"],
+  display: "swap",
 });
 const sans = Montserrat({
   variable: "--font-montserrat",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -67,6 +70,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SiteFooter />
         <RegisterSW />
         <AuthSync />
+        <WebVitals />
       </body>
     </html>
   );

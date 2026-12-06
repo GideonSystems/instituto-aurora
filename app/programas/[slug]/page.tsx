@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { ProgramView } from "@/components/ProgramView";
+import { ProgramSkeleton } from "@/components/Skeleton";
 
 async function Content({ params }: { params: PageProps<"/programas/[slug]">["params"] }) {
   const { slug } = await params;
@@ -8,7 +9,7 @@ async function Content({ params }: { params: PageProps<"/programas/[slug]">["par
 
 export default function ProgramaPage(props: PageProps<"/programas/[slug]">) {
   return (
-    <Suspense fallback={<div className="px-5 py-24 text-center text-ink-soft">Carregando…</div>}>
+    <Suspense fallback={<ProgramSkeleton />}>
       <Content params={props.params} />
     </Suspense>
   );

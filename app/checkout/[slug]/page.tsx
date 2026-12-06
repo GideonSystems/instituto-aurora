@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { CheckoutView } from "@/components/CheckoutView";
+import { CheckoutSkeleton } from "@/components/Skeleton";
 
 export const metadata = { title: "Checkout" };
 
@@ -10,7 +11,7 @@ async function Content({ params }: { params: PageProps<"/checkout/[slug]">["para
 
 export default function CheckoutPage(props: PageProps<"/checkout/[slug]">) {
   return (
-    <Suspense fallback={<div className="px-5 py-24 text-center text-ink-soft">Carregando…</div>}>
+    <Suspense fallback={<CheckoutSkeleton />}>
       <Content params={props.params} />
     </Suspense>
   );

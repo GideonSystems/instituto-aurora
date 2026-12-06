@@ -12,7 +12,17 @@ export async function GET() {
   const slug = new Map((progs.data ?? []).map((p) => [p.id, p.slug]));
   const tshort = new Map((ths.data ?? []).map((t) => [t.id, String(t.short).toLowerCase()]));
 
-  let q = db.from("enrollments").select("*").order("created_at", { ascending: false });
+  // Só as colunas usadas abaixo: sem CPF criptografado, endereço ou o JSON bruto do webhook a cada atualização.
+  const C = {
+    enrollments: "id, program_id, therapist_id, client_id, partner_id, client_name, client_email, phone, cpf_masked, partner_name, partner_email, partner_status, status, credits_total, credit_adjust, price_cents, consent_version, consent_at, created_at",
+    payments: "id, enrollment_id, gateway, method, amount_cents, fee_cents, installments, status, external_id, pix_code, created_at, expires_at",
+    appointments: "id, enrollment_id, therapist_id, session_no, starts_at, status, meet_url, needs_approval, created_at",
+    checkins: "id, enrollment_id, author_id, session_no, mood, text, task_answer, risk, created_at",
+    clinical_notes: "id, enrollment_id, session_no, body_encrypted, created_at",
+    risk_alerts: "id, enrollment_id, checkin_id, message_id, handled, created_at",
+    messages: "id, enrollment_id, member_id, author_role, body, created_at",
+  };
+  let q = db.from("enrollments").select(C.enrollments).order("created_at", { ascending: false });
   if (ctx.role === "admin") q = q.limit(500);
   else if (ctx.role === "terapeuta" && ctx.therapistRowId) q = q.eq("therapist_id", ctx.therapistRowId);
   else q = q.or(`client_id.eq.${ctx.userId},partner_id.eq.${ctx.userId}`);
@@ -20,35 +30,35 @@ export async function GET() {
   const enrs = enr ?? [];
   const ids = enrs.map((e) => e.id);
   const none = ids.length === 0;
-  const inIds = <T,>(table: string, sel = "*") => (none ? Promise.resolve({ data: [] as T[] }) : db.from(table).select(sel).in("enrollment_id", ids));
+  const inIds = <T,>(table: keyof typeof C) => (none ? Promise.resolve({ data: [] as T[] }) : db.from(table).select(C[table]).in("enrollment_id", ids));
 
   const isStaff = ctx.role !== "cliente";
-  const [pay, apt, chk, notes, alerts, msgs, apr] = await Promise.all([
+  const profIds = new Set<string>();
+  enrs.forEach((e) => { if (e.client_id) profIds.add(e.client_id); if (e.partner_id) profIds.add(e.partner_id); });
+  const tids = [...new Set(enrs.map((e) => e.therapist_id))];
+  // Tudo que só depende das matrículas sai em paralelo, numa rodada só ao banco.
+  const [pay, apt, chk, notes, alerts, msgs, apr, profRes, busyRes] = await Promise.all([
     inIds<Record<string, unknown>>("payments"),
     inIds<Record<string, unknown>>("appointments"),
     inIds<Record<string, unknown>>("checkins"),
     isStaff ? inIds<Record<string, unknown>>("clinical_notes") : Promise.resolve({ data: [] }),
     isStaff ? inIds<Record<string, unknown>>("risk_alerts") : Promise.resolve({ data: [] }),
     inIds<Record<string, unknown>>("messages"),
-    ctx.role === "admin" ? db.from("approvals").select("*").order("created_at", { ascending: false }).limit(200) : Promise.resolve({ data: [] }),
+    ctx.role === "admin" ? db.from("approvals").select("id, kind, ref_id, payload, enrollment_id, created_at, status").order("created_at", { ascending: false }).limit(200) : Promise.resolve({ data: [] }),
+    profIds.size ? db.from("profiles").select("id, email").in("id", [...profIds]) : Promise.resolve({ data: [] as { id: string; email: string }[] }),
+    // Horários ocupados das psicanalistas do cliente (só o horário, sem dados de ninguém), para a agenda não mostrar conflito.
+    ctx.role === "cliente" && tids.length
+      ? db.from("appointments").select("therapist_id, starts_at")
+        .in("therapist_id", tids).in("status", ["aguardando_aprovacao", "confirmado", "realizado", "falta"]).gte("starts_at", new Date(Date.now() - 864e5).toISOString())
+      : Promise.resolve({ data: [] as { therapist_id: string; starts_at: string }[] }),
   ]);
-
-  const profIds = new Set<string>();
-  enrs.forEach((e) => { if (e.client_id) profIds.add(e.client_id); if (e.partner_id) profIds.add(e.partner_id); });
-  const { data: profs } = profIds.size ? await db.from("profiles").select("id, email").in("id", [...profIds]) : { data: [] };
+  const profs = profRes.data;
   const emailOf = new Map((profs ?? []).map((p) => [p.id, p.email as string]));
 
   const myMsgs = ((msgs.data ?? []) as Record<string, any>[]).filter((m) => isStaff || m.member_id === ctx.userId);
   const myChecks = ((chk.data ?? []) as Record<string, any>[]).filter((c) => isStaff || c.author_id === ctx.userId);
 
-  // Horários ocupados das psicanalistas do cliente (só o horário, sem dados de ninguém), para a agenda não mostrar conflito.
-  let busy: { therapistId: string; start: string }[] = [];
-  if (ctx.role === "cliente" && enrs.length) {
-    const tids = [...new Set(enrs.map((e) => e.therapist_id))];
-    const { data: b } = await db.from("appointments").select("therapist_id, starts_at")
-      .in("therapist_id", tids).in("status", ["aguardando_aprovacao", "confirmado", "realizado", "falta"]).gte("starts_at", new Date(Date.now() - 864e5).toISOString());
-    busy = (b ?? []).map((x) => ({ therapistId: tshort.get(x.therapist_id) ?? "", start: toLocalIso(x.starts_at) }));
-  }
+  const busy = ((busyRes.data ?? []) as { therapist_id: string; starts_at: string }[]).map((x) => ({ therapistId: tshort.get(x.therapist_id) ?? "", start: toLocalIso(x.starts_at) }));
 
   const out: Record<string, unknown> = {
     enrollments: enrs.map((e) => {
@@ -86,8 +96,8 @@ export async function GET() {
 
   if (ctx.role === "admin") {
     const [mails, aud] = await Promise.all([
-      db.from("email_log").select("*").order("created_at", { ascending: false }).limit(100),
-      db.from("audit_log").select("*").order("created_at", { ascending: false }).limit(200),
+      db.from("email_log").select("id, to_email, subject, body, created_at").order("created_at", { ascending: false }).limit(100),
+      db.from("audit_log").select("id, actor, action, detail, created_at").order("created_at", { ascending: false }).limit(200),
     ]);
     out.outbox = (mails.data ?? []).map((m) => ({ id: m.id, to: m.to_email, subject: m.subject, body: m.body, createdAt: m.created_at }));
     out.audit = (aud.data ?? []).map((a) => ({ id: a.id, at: a.created_at, actor: a.actor, action: a.action, detail: a.detail }));

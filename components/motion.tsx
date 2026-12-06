@@ -45,4 +45,3 @@ export function Float({ children, className }: { children: ReactNode; className?
   );
 }
 
-export const Press = motion.create("div");

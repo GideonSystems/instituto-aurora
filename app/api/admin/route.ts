@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { getCtx } from "@/lib/server/ctx";
-import { AsaasError, refundCharge } from "@/lib/asaas";
 import { MPError, cancelSubscription, refundPayment as mpRefund } from "@/lib/mercadopago";
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
@@ -37,9 +36,9 @@ export async function POST(req: Request) {
         for (const ev of paid ?? []) await mpRefund(String(ev.id).replace("mp-pay:", ""));
       } else if (p.gateway === "mercadopago") {
         if (p.external_id) await mpRefund(p.external_id);
-      } else if (p.external_id) await refundCharge(p.external_id);
+      } else return bad("Este pagamento não é do Mercado Pago: estorne pelo painel do gateway de origem.", 409);
     } catch (err) {
-      const msg = err instanceof AsaasError || err instanceof MPError ? err.message : "erro desconhecido";
+      const msg = err instanceof MPError ? err.message : "erro desconhecido";
       return bad(`O gateway recusou o estorno: ${msg}`, 502);
     }
     await db.from("payments").update({ status: "estornado" }).eq("id", p.id);

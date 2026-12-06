@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { db as getDb } from "@/lib/server/db";
-import type { Address } from "@/lib/asaas";
 import { MPError, createPix } from "@/lib/mercadopago";
 import { encryptNote } from "@/lib/server/ctx";
 import { BOT_MSG, clientIp, turnstileOk } from "@/lib/server/security";
@@ -20,6 +19,8 @@ function limited(ip: string) {
   hits.set(ip, list);
   return list.length > 10;
 }
+
+interface Address { cep: string; street: string; number: string; complement?: string; district: string; city: string; uf: string }
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 

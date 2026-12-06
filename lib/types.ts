@@ -194,6 +194,8 @@ export interface Message {
   authorRole: "cliente" | "terapeuta";
   body: string;
   createdAt: string;
+  /** Só na tela: mensagem já mostrada, ainda a caminho do servidor. */
+  pending?: boolean;
 }
 
 export interface Mail {

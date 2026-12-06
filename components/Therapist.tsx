@@ -9,6 +9,7 @@ import { Anamnese } from "./Anamnese";
 import { actions, apptsOf, useDB, useReady } from "@/lib/store";
 import { fmtShort, parseLocal } from "@/lib/agenda";
 import type { DB, Enrollment } from "@/lib/types";
+import { PanelSkeleton } from "./Skeleton";
 
 export function TherapistPanel() {
   const db = useDB();
@@ -16,7 +17,7 @@ export function TherapistPanel() {
   const [sel, setSel] = useState<string | null>(null);
   const s = db.session;
 
-  if (!ready) return <div className="px-5 py-24 text-center text-ink-soft">Carregando…</div>;
+  if (!ready) return <PanelSkeleton label="Carregando a agenda" />;
   if (!s || (s.role !== "terapeuta" && s.role !== "admin"))
     return <Gate title="Área da psicanalista" text="Entre com a conta de psicanalista para ver sua agenda e seus pacientes." cta="Entrar" href="/entrar" />;
 

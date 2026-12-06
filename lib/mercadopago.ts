@@ -152,6 +152,12 @@ export interface MPAuthorizedPayment {
 
 export const getAuthorizedPayment = (id: string) => call<MPAuthorizedPayment>(`/authorized_payments/${id}`);
 
+/** Mensalidades de uma assinatura (para a conferência de reserva). */
+export async function searchAuthorizedPayments(preapprovalId: string) {
+  const r = await call<{ results?: MPAuthorizedPayment[] }>(`/authorized_payments/search?preapproval_id=${encodeURIComponent(preapprovalId)}&limit=50`);
+  return r.results ?? [];
+}
+
 /**
  * Confere a assinatura do webhook (cabeçalho x-signature "ts=…,v1=…").
  * Manifesto: "id:<data.id>;request-id:<x-request-id>;ts:<ts>;" assinado com HMAC-SHA256 pela chave secreta do painel.

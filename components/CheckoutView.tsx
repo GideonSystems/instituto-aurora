@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { CheckCircle2, Copy, CreditCard, Landmark, QrCode, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useDB, useReady } from "@/lib/store";
@@ -10,6 +10,7 @@ import { brl, fmtCpf, fmtPhone, validCpf, validEmail } from "@/lib/format";
 import { feeFor, monthlyCents } from "@/lib/payments";
 import type { PaymentMethod } from "@/lib/types";
 import { Turnstile, TURNSTILE_SITE_KEY } from "./Turnstile";
+import { CheckoutSkeleton } from "./Skeleton";
 
 interface Charge {
   paymentId: string; method: "pix" | "cartao"; amountCents: number; installments: number;
@@ -21,6 +22,30 @@ const QRCodeSVG = dynamic(() => import("qrcode.react").then((m) => m.QRCodeSVG),
   ssr: false,
   loading: () => <div className="h-[208px] w-[208px] animate-pulse rounded-lg bg-line/70" aria-hidden />,
 });
+
+
+type CepAddr = { street: string; district: string; city: string; uf: string };
+
+/**
+ * Endereço pelo CEP. Primeiro a BrasilAPI v2 (consulta Correios, ViaCEP e outros); se ela falhar ou demorar mais de 4s,
+ * pergunta direto ao ViaCEP. "Não encontrado" (null) só quando o ViaCEP confirma: a BrasilAPI às vezes devolve 404
+ * para CEP válido quando os serviços dela estão fora. Lança erro se nenhum dos dois responder.
+ */
+async function findCep(cep: string, signal: AbortSignal): Promise<CepAddr | null> {
+  try {
+    const r = await fetch(`https://brasilapi.com.br/api/cep/v2/${cep}`, { signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]) });
+    if (r.ok) {
+      const j = await r.json();
+      if (j.city) return { street: j.street ?? "", district: j.neighborhood ?? "", city: j.city, uf: j.state ?? "" };
+    }
+  } catch (e) {
+    if (signal.aborted) throw e;
+  }
+  const r = await fetch(`https://viacep.com.br/ws/${cep}/json/`, { signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) });
+  const j = await r.json();
+  if (j.erro) return null;
+  return { street: j.logradouro ?? "", district: j.bairro ?? "", city: j.localidade ?? "", uf: j.uf ?? "" };
+}
 
 export function CheckoutView({ slug }: { slug: string }) {
   const db = useDB();
@@ -37,6 +62,7 @@ export function CheckoutView({ slug }: { slug: string }) {
   const [addr, setAddr] = useState({ cep: "", street: "", number: "", complement: "", district: "", city: "", uf: "" });
   const setA = (k: keyof typeof addr, v: string) => setAddr((p) => ({ ...p, [k]: v }));
   const [cepMsg, setCepMsg] = useState("");
+  const cepRef = useRef<{ timer?: ReturnType<typeof setTimeout>; ctrl?: AbortController; last: string }>({ last: "" });
   const [therapistId, setTherapistId] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("pix");
   const [installments, setInstallments] = useState(1);
@@ -58,30 +84,42 @@ export function CheckoutView({ slug }: { slug: string }) {
   const chosenTherapist = therapistId || therapists[0]?.id || "";
 
   if (!program) {
+    if (!ready) return <CheckoutSkeleton />;
     return (
       <section className="mx-auto max-w-xl px-5 py-24 text-center">
-        <h1 className="text-4xl text-emerald">{ready ? "Programa não encontrado" : "Carregando…"}</h1>
-        {ready && (
-          <Link href="/#programas" className="btn btn-primary mt-8">
-            Ver programas
-          </Link>
-        )}
+        <h1 className="text-4xl text-emerald">Programa não encontrado</h1>
+        <Link href="/#programas" className="btn btn-primary mt-8">
+          Ver programas
+        </Link>
       </section>
     );
   }
 
-  async function lookupCep(raw: string) {
+  /* CEP: espera 350ms parado, não repete um CEP já buscado e cancela a busca anterior (resposta velha não sobrescreve a nova). */
+  function lookupCep(raw: string) {
     const d = raw.replace(/\D/g, "");
-    if (d.length !== 8) return;
+    if (cepRef.current.timer) clearTimeout(cepRef.current.timer);
+    if (d.length !== 8 || d === cepRef.current.last) return;
+    cepRef.current.timer = setTimeout(() => void fetchCep(d), 350);
+  }
+
+  async function fetchCep(d: string) {
+    cepRef.current.ctrl?.abort();
+    const ctrl = new AbortController();
+    cepRef.current.ctrl = ctrl;
+    cepRef.current.last = d;
     setCepMsg("Buscando endereço…");
     try {
-      const r = await fetch(`https://viacep.com.br/ws/${d}/json/`);
-      const j = await r.json();
-      if (j.erro) { setCepMsg("CEP não encontrado. Preencha o endereço."); return; }
-      setAddr((p) => ({ ...p, street: j.logradouro || p.street, district: j.bairro || p.district, city: j.localidade || p.city, uf: j.uf || p.uf }));
+      const a = await findCep(d, ctrl.signal);
+      if (!a) { setCepMsg("CEP não encontrado. Preencha o endereço."); return; }
+      setAddr((p) => ({ ...p, street: a.street || p.street, district: a.district || p.district, city: a.city || p.city, uf: a.uf || p.uf }));
       setCepMsg("");
       requestAnimationFrame(() => document.getElementById("num")?.focus());
-    } catch { setCepMsg("Não foi possível buscar o CEP. Preencha o endereço."); }
+    } catch {
+      if (ctrl.signal.aborted) return;
+      cepRef.current.last = "";
+      setCepMsg("Não foi possível buscar o CEP. Preencha o endereço.");
+    }
   }
 
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- conta criada agora: recarga completa para o site ler o login
@@ -213,7 +251,7 @@ export function CheckoutView({ slug }: { slug: string }) {
             <div>
               <label htmlFor="cep" className="label">CEP</label>
               <input id="cep" inputMode="numeric" autoComplete="postal-code" className="field tabular" value={addr.cep}
-                onChange={(e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 8); const f = v.length > 5 ? `${v.slice(0, 5)}-${v.slice(5)}` : v; setA("cep", f); if (v.length === 8) lookupCep(v); }}
+                onChange={(e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 8); const f = v.length > 5 ? `${v.slice(0, 5)}-${v.slice(5)}` : v; setA("cep", f); lookupCep(v); }}
                 placeholder="00000-000" aria-invalid={!!errors.cep} aria-describedby="cepmsg" />
               <p id="cepmsg" className="hint" role="status">{cepMsg}</p>
             </div>

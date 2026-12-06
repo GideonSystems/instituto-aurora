@@ -17,8 +17,20 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Fotos servidas em AVIF (ou WebP nos navegadores antigos), no tamanho da tela; cache de 30 dias.
+  images: { formats: ["image/avif", "image/webp"], qualities: [75], minimumCacheTTL: 2592000 },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    // Cache no navegador: arquivos de /_next/static já vêm com 1 ano "immutable" do próprio Next (nome muda a cada versão).
+    // Arquivos de /public não mudam de nome, então guardam por menos tempo e revalidam depois.
+    const cache = (v: string) => [{ key: "Cache-Control", value: v }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/:file(icon.svg|icon-maskable.svg)", headers: cache("public, max-age=86400, stale-while-revalidate=604800") },
+      { source: "/livro/:file*", headers: cache("public, max-age=2592000, stale-while-revalidate=86400") },
+      { source: "/certificados/:file*", headers: cache("public, max-age=2592000, stale-while-revalidate=86400") },
+      // O service worker precisa sempre da versão nova.
+      { source: "/sw.js", headers: cache("no-cache") },
+    ];
   },
   cacheComponents: true,
   partialPrefetching: true,

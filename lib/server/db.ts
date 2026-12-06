@@ -16,7 +16,13 @@ const g = globalThis as unknown as { __pool?: Pool; __cols?: Map<string, string>
 function pool() {
   if (!g.__pool) {
     if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL ausente (configure no .env).");
-    g.__pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 10, idleTimeoutMillis: 30000 });
+    // Pool compartilhado: até 10 conexões reaproveitadas. Ninguém fica preso: 5s para conseguir conexão,
+    // 15s no máximo por consulta (o Postgres cancela a consulta lenta em vez de travar o site).
+    g.__pool = new Pool({
+      connectionString: process.env.DATABASE_URL, max: 10, idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 5000, statement_timeout: 15000, query_timeout: 16000,
+      application_name: "aurora-web",
+    });
   }
   return g.__pool;
 }
