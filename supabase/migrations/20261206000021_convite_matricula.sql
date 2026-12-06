@@ -19,9 +19,9 @@ select 'atendimento-individual', (select id from public.tracks order by sort lim
   'Atendimento com valor combinado com a sua psicanalista.', 'individual', 0, false, 998, 'sprout', false
 where not exists (select 1 from public.programs where slug = 'atendimento-individual');
 
--- Atendimento avulso: cada crédito é uma consulta. O modelo tem 60 consultas, para os créditos nunca acabarem a vaga de agendar.
+-- Atendimento avulso: cada crédito é uma consulta. O modelo tem 30 consultas, para os créditos nunca acabarem a vaga de agendar.
 insert into public.program_sessions_template (program_id, no, theme, goal, task, material)
 select p.id, n, 'Consulta ' || n, '', '', ''
-from public.programs p, generate_series(1, 60) n
+from public.programs p, generate_series(1, 30) n
 where p.slug in ('atendimento-individual', 'atendimento-anterior')
   and not exists (select 1 from public.program_sessions_template t where t.program_id = p.id and t.no = n);
