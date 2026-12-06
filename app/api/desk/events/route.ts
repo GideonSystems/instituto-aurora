@@ -94,7 +94,7 @@ export async function GET(req: Request) {
       const enrollment = UUID.exec(r.detail)?.[1];
       const who = enrollment ? names.get(enrollment) : null;
       const amount = /R\$\s?[\d.,]+/.exec(r.detail)?.[0];
-      const body = [who ? first(who) : null, amount, r.actor && !["checkout", "mercadopago", "sistema"].includes(r.actor) ? `por ${r.actor}` : null]
+      const body = [who ? first(who) : null, amount, r.actor && !/checkout|mercado|asaas|webhook|sistema|cron/i.test(r.actor) ? `por ${r.actor}` : null]
         .filter(Boolean)
         .join(" · ");
       return { id: `a:${r.id}`, at: iso(r.at), kind: meta.kind, title: meta.title, body: body || "Veja os detalhes no painel.", url: `${SITE}/admin/${meta.section}` };
