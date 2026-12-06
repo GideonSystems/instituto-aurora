@@ -10,6 +10,7 @@ import { AuthSync } from "@/components/AuthSync";
 import { WebVitals } from "@/components/WebVitals";
 import { CookieConsent } from "@/components/CookieConsent";
 import { MotionRoot } from "@/components/motion";
+import { SiteChrome } from "@/components/SiteChrome";
 
 // Fontes hospedadas no próprio site (WOFF2, sem chamar o Google) e na versão variável:
 // um arquivo cobre todos os pesos, em vez de um arquivo por peso.
@@ -26,7 +27,10 @@ const sans = Montserrat({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Instituto Aurora · Programas terapêuticos", template: "%s · Instituto Aurora" },
+  title: {
+    default: "Instituto Aurora · Programas terapêuticos",
+    template: "%s · Instituto Aurora",
+  },
   description:
     "Programas terapêuticos de 8 encontros, on-line, com psicanalistas. Escolha, pague e agende sem depender de ninguém. Desperte uma nova versão de si.",
   applicationName: "Instituto Aurora",
@@ -59,15 +63,26 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </header>
           }
         >
-          <SiteHeader />
+          <SiteChrome>
+            <SiteHeader />
+          </SiteChrome>
         </Suspense>
         <MotionRoot>
           <main id="conteudo" className="flex-1">
             {children}
           </main>
-          <CookieConsent />
+          <Suspense fallback={null}>
+            <SiteChrome>
+              <CookieConsent />
+            </SiteChrome>
+          </Suspense>
         </MotionRoot>
-        <SiteFooter />
+        {/* O rodapé não depende do endereço: serve de reserva enquanto a rota é resolvida. */}
+        <Suspense fallback={<SiteFooter />}>
+          <SiteChrome>
+            <SiteFooter />
+          </SiteChrome>
+        </Suspense>
         <RegisterSW />
         <AuthSync />
         <WebVitals />

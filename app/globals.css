@@ -255,3 +255,17 @@ details[open] .chev {
 @media (prefers-reduced-motion: reduce) {
   .cta-pulse { animation: none; }
 }
+
+/* Jornada do cliente: o sol nasce até o ponto do progresso (uma vez, ao abrir). */
+@media (prefers-reduced-motion: no-preference) {
+  .sun-rise { animation: sun-rise 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .arc-draw { stroke-dasharray: 1; animation: arc-draw 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+}
+@keyframes sun-rise {
+  from { opacity: 0; transform: translateY(40px) scale(0.8); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes arc-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
