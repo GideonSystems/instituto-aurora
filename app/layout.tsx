@@ -5,6 +5,7 @@ import "./globals.css";
 import { Wordmark } from "@/components/Logo";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { WhatsAppFloat } from "@/components/WhatsAppFloat";
 import { RegisterSW } from "@/components/RegisterSW";
 import { AuthSync } from "@/components/AuthSync";
 import { WebVitals } from "@/components/WebVitals";
@@ -74,6 +75,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Suspense fallback={null}>
             <SiteChrome>
               <CookieConsent />
+              <WhatsAppFloat />
             </SiteChrome>
           </Suspense>
         </MotionRoot>

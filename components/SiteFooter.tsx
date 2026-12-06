@@ -25,6 +25,9 @@ export function SiteFooter() {
         </nav>
         <div className="text-sm leading-relaxed">
           <p>Atendimento on-line por videochamada, de segunda a sexta, das 10h às 21h.</p>
+          <p className="mt-3">
+            Fale conosco: <a href="https://wa.me/5521971932210" target="_blank" rel="noopener noreferrer" className="font-semibold text-gold underline underline-offset-4">WhatsApp (21) 97193-2210</a>
+          </p>
           <p className="mt-3 text-paper/60">
             Em crise ou em risco imediato? Ligue para o CVV, <a href="tel:188" className="font-semibold text-gold underline underline-offset-4">188</a>, 24 horas, gratuito.
           </p>

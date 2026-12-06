@@ -595,6 +595,18 @@ export const actions = {
     return { ok: true };
   },
   /** Envia o link de pagamento ao cliente por e-mail. */
+  /** Libera consultas sem pagamento (psicanalista da matrícula ou administração). */
+  async grantCredits(enrollmentId: string, n: number, reason: string): Promise<ActResult> {
+    if (isReal()) return remote("/api/cobranca", { op: "credito", enrollmentId, delta: n, reason }) as Promise<ActResult>;
+    mutate((d) => {
+      const en = d.enrollments.find((e) => e.id === enrollmentId);
+      if (!en) return;
+      en.creditAdjust += n;
+      if (en.status === "concluida" || en.status === "aguardando_pagamento") en.status = "ativa";
+      audit(d, d.session?.name ?? "admin", "ajuste_creditos", `${en.clientName}: +${n} · ${reason || "liberação sem pagamento"}`);
+    });
+    return { ok: true };
+  },
   async sendPaymentLink(enrollmentId: string): Promise<ActResult> {
     if (isReal()) return remote("/api/cobranca", { op: "enviar", enrollmentId }) as Promise<ActResult>;
     return { ok: true };

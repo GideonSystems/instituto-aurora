@@ -156,7 +156,8 @@ function EnrollmentJourney({ enr }: { enr: Enrollment }) {
   const first = (db.session?.name ?? enr.clientName).split(" ")[0];
   const hour = now.getHours();
   const hello = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
-  const finished = done === program.sessions.length;
+  const avulso = program.slug.startsWith("atendimento-");
+  const finished = !avulso && done === program.sessions.length;
 
   return (
     <>
@@ -180,9 +181,9 @@ function EnrollmentJourney({ enr }: { enr: Enrollment }) {
               </div>
             </div>
           </div>
-          <SunArc program={program} activeOf={activeOf} done={done} />
-          <p className="-mt-2 text-center text-sm text-paper/85">
-            {finished ? "Você concluiu todos os encontros. Que bom ter caminhado até aqui." : done === 0 ? "Sua jornada começa no primeiro encontro." : `Faltam ${program.sessions.length - done} encontro${program.sessions.length - done === 1 ? "" : "s"} para completar a jornada.`}
+          {!avulso && <SunArc program={program} activeOf={activeOf} done={done} />}
+          <p className={`${avulso ? "mt-4" : "-mt-2"} text-center text-sm text-paper/85`}>
+            {avulso ? (credits > 0 ? `Você tem ${credits} consulta${credits === 1 ? "" : "s"} liberada${credits === 1 ? "" : "s"}. Cada agendamento usa 1 crédito.` : "Você não tem consultas liberadas no momento. Fale com a sua psicanalista.") : finished ? "Você concluiu todos os encontros. Que bom ter caminhado até aqui." : done === 0 ? "Sua jornada começa no primeiro encontro." : `Faltam ${program.sessions.length - done} encontro${program.sessions.length - done === 1 ? "" : "s"} para completar a jornada.`}
           </p>
         </div>
       </section>
@@ -307,7 +308,7 @@ function NextMeeting({ next, program, therapist, credits, now, onSchedule, onRes
           <span className="pb-2 text-xs capitalize text-paper/75">{d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")} · {time}</span>
         </div>
         <div className="min-w-0">
-          <p className="text-sm text-ink-soft">Encontro {next.sessionNo} de {program.sessions.length}</p>
+          <p className="text-sm text-ink-soft">{program.slug.startsWith("atendimento-") ? `Consulta ${next.sessionNo}` : `Encontro ${next.sessionNo} de ${program.sessions.length}`}</p>
           <p className="font-display text-[1.7rem] leading-tight text-emerald">{theme}</p>
           <p className="mt-1 text-sm text-ink-soft">com {therapist.name} · {program.sessionMinutes} min, on-line</p>
         </div>
@@ -363,6 +364,10 @@ function Path({ enr, program, activeOf, credits, now, onSchedule }: {
   const [cancelId, setCancelId] = useState<string | null>(null);
   const [cancelErr, setCancelErr] = useState("");
   const firstOpen = program.sessions.find((s) => !activeOf(s.no))?.no;
+  // Atendimento avulso: o modelo tem muitas consultas; mostra as que já têm data e as que o saldo de créditos permite agendar.
+  const avulso = program.slug.startsWith("atendimento-");
+  const apptNos = new Set(apptsOf(db, enr.id).map((a) => a.sessionNo));
+  const sessions = avulso ? program.sessions.filter((s) => apptNos.has(s.no) || (firstOpen !== undefined && s.no >= firstOpen && s.no < firstOpen + Math.max(credits, 1))) : program.sessions;
 
   return (
     <section aria-labelledby="linha">
@@ -375,13 +380,13 @@ function Path({ enr, program, activeOf, credits, now, onSchedule }: {
         )}
       </div>
       <ol className="relative mt-6">
-        {program.sessions.map((sess, i) => {
+        {sessions.map((sess, i) => {
           const a = activeOf(sess.no);
           const st = a?.status;
           const isDone = st === "realizado";
           const booked = st === "confirmado" || st === "aguardando_aprovacao";
           const free = a ? withinFreeChange(a.start, now, db.settings) : true;
-          const last = i === program.sessions.length - 1;
+          const last = i === sessions.length - 1;
           return (
             <li key={sess.no} className="relative flex gap-4 pb-4 last:pb-0">
               {!last && <span aria-hidden className={`absolute left-[1.35rem] top-12 bottom-0 w-0.5 ${isDone ? "bg-gold" : "bg-line"}`} />}

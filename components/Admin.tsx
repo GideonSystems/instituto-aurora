@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BookOpenText, CalendarDays, ChevronRight, CircleCheckBig, Download, ExternalLink, LayoutDashboard, LogOut, Menu,
-  MessageCircle, Plus, RotateCcw, ScrollText, Search, Settings2, Stethoscope, AlertTriangle, UsersRound, Video, Wallet, X,
+  MessageCircle, MessagesSquare, Link2, Plus, RotateCcw, ScrollText, Search, Settings2, Stethoscope, AlertTriangle, UsersRound, Video, Wallet, X,
 } from "lucide-react";
 import { downloadPost } from "./Anamnese";
 import { Gate } from "./Gate";
@@ -19,6 +19,7 @@ import type { Appointment, Approval, DB, Enrollment, Payment, Program, Settings,
 import { readMeet, writeMeet } from "@/lib/catalog";
 import { PanelSkeleton } from "./Skeleton";
 import { ValorCombinado } from "./ValorCombinado";
+import { LinkMatricula } from "./LinkMatricula";
 
 /* ———————————————————————— Estrutura: menu lateral + barra do topo ———————————————————————— */
 
@@ -29,6 +30,7 @@ const SECTIONS = [
   { id: "matriculas", label: "Matrículas", icon: UsersRound },
   { id: "pagamentos", label: "Pagamentos", icon: Wallet },
   { id: "programas", label: "Programas", icon: BookOpenText },
+  { id: "atendimento", label: "Atendimento comercial", icon: MessagesSquare },
   { id: "equipe", label: "Equipe e horários", icon: Stethoscope },
   { id: "configuracoes", label: "Configurações", icon: Settings2 },
   { id: "registros", label: "Registros", icon: ScrollText },
@@ -110,6 +112,7 @@ export function Admin() {
           {sec === "matriculas" && <Enrollments openId={openEnr} setOpenId={setOpenEnr} />}
           {sec === "pagamentos" && <Payments openEnrollment={openEnrollment} />}
           {sec === "programas" && <Programs />}
+          {sec === "atendimento" && <Atendimento />}
           {sec === "equipe" && <Team />}
           {sec === "configuracoes" && <SettingsForm />}
           {sec === "registros" && <Logs />}
@@ -762,6 +765,7 @@ function Enrollments({ openId, setOpenId }: { openId: string | null; setOpenId: 
   const [q, setQ] = useState("");
   const [st, setSt] = useState<EnrFilter>("todas");
   const [prog, setProg] = useState("todos");
+  const [linkOpen, setLinkOpen] = useState(false);
   const term = norm(q.trim());
   const count = (s: EnrFilter) => db.enrollments.filter((e) => s === "todas" || e.status === s).length;
   const list = db.enrollments.filter((e) =>
@@ -786,8 +790,11 @@ function Enrollments({ openId, setOpenId }: { openId: string | null; setOpenId: 
           <option value="todos">Todos os programas</option>
           {db.programs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
+        <button className="btn btn-primary btn-sm ml-auto" onClick={() => setLinkOpen((v) => !v)} aria-expanded={linkOpen}>
+          <Link2 size={16} aria-hidden /> Gerar link de matrícula
+        </button>
         <button
-          className="btn btn-ghost btn-sm ml-auto text-emerald"
+          className="btn btn-ghost btn-sm text-emerald"
           onClick={() => exportCsv(
             [["Cliente", "E-mail", "Telefone", "Programa", "Psicanalista", "Status", "Créditos disponíveis", "Criada em"],
               ...list.map((e) => [e.clientName, e.clientEmail, e.phone, progName(e.programId), thName(e.therapistId), CHIP.enr[e.status]?.[0] ?? e.status, String(creditsOf(db, e)), e.createdAt.slice(0, 10)])],
@@ -796,6 +803,7 @@ function Enrollments({ openId, setOpenId }: { openId: string | null; setOpenId: 
           <Download size={16} aria-hidden /> Exportar {list.length}
         </button>
       </div>
+      {linkOpen && <LinkMatricula onClose={() => setLinkOpen(false)} />}
       <Segments label="Status da matrícula" value={st} onChange={setSt} options={[
         { v: "todas", l: "Todas", n: count("todas") }, { v: "ativa", l: "Ativas", n: count("ativa") },
         { v: "aguardando_pagamento", l: "Aguardando pagamento", n: count("aguardando_pagamento") },
@@ -1555,6 +1563,26 @@ function SettingsForm() {
         {err && <span role="alert" className="text-sm text-danger">{err}</span>}
       </div>
     </form>
+  );
+}
+
+/** Central de atendimento comercial (Gideon Desk): WhatsApp comercial e e-mail, exibida dentro do painel. */
+const DESK_URL = process.env.NEXT_PUBLIC_DESK_URL || "https://desk.centralaurora.com.br";
+function Atendimento() {
+  const db = useDB();
+  const [loaded, setLoaded] = useState(false);
+  if (!db.session?.real) return <p className="rounded-2xl border border-line bg-white/55 p-6 text-sm text-ink-soft">A central de atendimento aparece aqui na conta real.</p>;
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-soft">
+        <p>Conecte o WhatsApp comercial em <strong className="text-ink">Configurações › Canais › Conectar WhatsApp</strong>, dentro da central abaixo.</p>
+        <a className="btn btn-ghost btn-sm text-emerald" href={DESK_URL} target="_blank" rel="noopener"><ExternalLink size={15} aria-hidden /> Abrir em tela cheia</a>
+      </div>
+      <div className="relative overflow-hidden rounded-[24px] border border-line bg-white" style={{ height: "calc(100dvh - 11rem)", minHeight: "32rem" }}>
+        {!loaded && <div className="absolute inset-0 grid place-items-center text-sm text-ink-soft" aria-live="polite">Carregando a central…</div>}
+        <iframe title="Central de atendimento comercial" src={DESK_URL} className="h-full w-full border-0" allow="clipboard-write; microphone; notifications" onLoad={() => setLoaded(true)} />
+      </div>
+    </div>
   );
 }
 

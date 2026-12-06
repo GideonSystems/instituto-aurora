@@ -17,9 +17,9 @@ export async function POST(req: Request) {
     const reason = String(b.reason ?? "").trim();
     if (!b.enrollmentId || !delta || Math.abs(delta) > 20) return bad("Informe uma quantidade de créditos válida.");
     if (!reason) return bad("Informe o motivo do ajuste.");
-    const { data: e } = await db.from("enrollments").select("credit_adjust, client_name").eq("id", b.enrollmentId).maybeSingle();
+    const { data: e } = await db.from("enrollments").select("credit_adjust, client_name, status").eq("id", b.enrollmentId).maybeSingle();
     if (!e) return bad("Matrícula não encontrada.", 404);
-    await db.from("enrollments").update({ credit_adjust: e.credit_adjust + delta }).eq("id", b.enrollmentId);
+    await db.from("enrollments").update({ credit_adjust: e.credit_adjust + delta, ...(delta > 0 && (e.status === "concluida" || e.status === "aguardando_pagamento") ? { status: "ativa" } : {}) }).eq("id", b.enrollmentId);
     await db.from("audit_log").insert({ actor: ctx.name, action: "ajuste_creditos", detail: `${e.client_name}: ${delta > 0 ? "+" : ""}${delta} · ${reason}` });
     return NextResponse.json({ ok: true });
   }

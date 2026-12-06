@@ -177,7 +177,7 @@ function Sidebar({ mine, sel, open, onClose }: { mine: Enrollment[]; sel: string
                 </span>
                 <span className="min-w-0 flex-1 leading-tight">
                   <span className={`block truncate text-sm ${on ? "font-semibold" : ""}`}>{e.clientName}</span>
-                  <span className={`block truncate text-xs ${on ? "text-ink-soft" : "text-paper/55"}`}>{program?.name} · {done}/{program?.sessions.length}</span>
+                  <span className={`block truncate text-xs ${on ? "text-ink-soft" : "text-paper/55"}`}>{program?.name} · {program?.slug.startsWith("atendimento-") ? `${done} realizadas` : `${done}/${program?.sessions.length}`}</span>
                 </span>
                 {alert ? <span className="sr-only">Alerta de risco</span> : Mood && <Mood.icon size={17} aria-label={`Última semana: ${Mood.label}`} style={{ color: on ? Mood.color : "#f5ebc6" }} />}
               </a>
@@ -434,6 +434,7 @@ function Patient({ en }: { en: Enrollment }) {
   const checkins = db.checkins.filter((c) => c.enrollmentId === en.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const alert = db.alerts.some((a) => a.enrollmentId === en.id && !a.handled);
   const unread = db.messages.filter((m) => m.enrollmentId === en.id).slice(-1)[0]?.authorRole === "cliente";
+  const avulso = program.slug.startsWith("atendimento-");
   const nextNo = Math.min(program.sessions.length, done + 1);
   const phone = en.phone.replace(/\D/g, "");
 
@@ -454,7 +455,7 @@ function Patient({ en }: { en: Enrollment }) {
         </div>
 
         {/* A jornada em 8 passos: realizado em dourado, agendado com anel, falta em vermelho. */}
-        <ol className="mt-6 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${program.sessions.length}, minmax(0, 1fr))` }} aria-label={`${done} de ${program.sessions.length} encontros realizados`}>
+        {!avulso && <ol className="mt-6 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${program.sessions.length}, minmax(0, 1fr))` }} aria-label={`${done} de ${program.sessions.length} encontros realizados`}>
           {program.sessions.map((s) => {
             const st = activeOf(s.no)?.status;
             const cls = st === "realizado" ? "bg-gold" : st === "falta" ? "bg-danger/70" : st === "confirmado" || st === "aguardando_aprovacao" ? "bg-emerald" : "bg-paper-deep";
@@ -465,9 +466,9 @@ function Patient({ en }: { en: Enrollment }) {
               </li>
             );
           })}
-        </ol>
+        </ol>}
         <p className="mt-3 text-sm text-ink-soft">
-          <span className="font-semibold text-ink">{done} de {program.sessions.length}</span> realizados
+          <span className="font-semibold text-ink">{avulso ? `${done}` : `${done} de ${program.sessions.length}`}</span> realizad{avulso && done === 1 ? "a" : avulso ? "as" : "os"}
           {next ? <> · próximo: <span className="tabular font-semibold text-ink">{fmtShort(next.start)}</span> (encontro {next.sessionNo})</> : " · sem próximo encontro marcado"}
         </p>
       </section>
@@ -510,7 +511,7 @@ function Summary({ en, nextNo }: { en: Enrollment; nextNo: number }) {
     <div className="grid gap-6 lg:grid-cols-2">
       <section className="relative overflow-hidden rounded-[24px] bg-emerald p-6 text-paper">
         <Sparkles aria-hidden size={110} strokeWidth={0.8} className="absolute -right-5 -top-5 text-gold/15" />
-        <p className="text-sm text-gold">Próximo encontro: {nextNo} de {program.sessions.length}</p>
+        <p className="text-sm text-gold">{program.slug.startsWith("atendimento-") ? `Próxima consulta: ${nextNo}` : `Próximo encontro: ${nextNo} de ${program.sessions.length}`}</p>
         <h2 className="mt-2 text-3xl">{sess?.theme}</h2>
         {sess?.task && <p className="mt-3 text-sm leading-relaxed text-paper/85"><span className="text-paper/60">Tarefa combinada: </span>{sess.task}</p>}
       </section>

@@ -89,7 +89,7 @@ async function applyCharge(db: DB, pay: Pay, mpPaymentId: number, status: string
     // Assinatura de atendimento: cada mensalidade seguinte libera mais consultas (a 1ª foi liberada na ativação).
     if (pay.kind === "cobranca" && pay.installments === 0 && n > 1) {
       const { data: en } = await db.from("enrollments").select("credit_adjust, status").eq("id", pay.enrollment_id).single();
-      if (en) await db.from("enrollments").update({ credit_adjust: (en.credit_adjust ?? 0) + (pay.credits ?? 1), ...(en.status === "concluida" ? { status: "ativa" } : {}) }).eq("id", pay.enrollment_id);
+      if (en) await db.from("enrollments").update({ credit_adjust: (en.credit_adjust ?? 0) + (pay.credits ?? 1), ...(en.status === "concluida" || en.status === "aguardando_pagamento" ? { status: "ativa" } : {}) }).eq("id", pay.enrollment_id);
     }
     await db.from("audit_log").insert({ actor: ACTOR, action: "mensalidade_aprovada", detail: `${n}/${pay.installments} · pagamento ${mpPaymentId} · ${pay.enrollment_id}` });
     // Última mensalidade paga: encerra a assinatura para nunca cobrar a mais.
@@ -117,10 +117,10 @@ async function activate(db: DB, pay: Pay, what: string) {
     const { data: en } = await db.from("enrollments").select("client_email, credit_adjust, status").eq("id", pay.enrollment_id).single();
     // Libera as consultas combinadas pela psicanalista (por pagamento, ou por mês na assinatura; a 1ª mensalidade entra aqui).
     if (en) {
-      await db.from("enrollments").update({ credit_adjust: (en.credit_adjust ?? 0) + (pay.credits ?? 1), ...(en.status === "concluida" ? { status: "ativa" } : {}) }).eq("id", pay.enrollment_id);
+      await db.from("enrollments").update({ credit_adjust: (en.credit_adjust ?? 0) + (pay.credits ?? 1), ...(en.status === "concluida" || en.status === "aguardando_pagamento" ? { status: "ativa" } : {}) }).eq("id", pay.enrollment_id);
     }
     const { data: pr } = await db.from("payments").select("amount_cents").eq("id", pay.id).single();
-    if (en) await sendMail(db, en.client_email, "Pagamento recebido", `Recebemos o seu pagamento${pr ? ` de R$ ${(pr.amount_cents / 100).toFixed(2).replace(".", ",")}` : ""}. ${pay.installments === 0 ? "Sua assinatura mensal está ativa e libera ${pay.credits ?? 1} consulta(s) por mês." : "Você já pode agendar a sua consulta pela sua jornada."} Obrigado!`);
+    if (en) await sendMail(db, en.client_email, "Pagamento recebido", `Recebemos o seu pagamento${pr ? ` de R$ ${(pr.amount_cents / 100).toFixed(2).replace(".", ",")}` : ""}. ${pay.installments === 0 ? `Sua assinatura mensal está ativa e libera ${pay.credits ?? 1} consulta(s) por mês.` : "Você já pode agendar a sua consulta pela sua jornada."} Obrigado!`);
     await db.from("audit_log").insert({ actor: ACTOR, action: "cobranca_paga", detail: `${what} · ${pay.enrollment_id}` });
     return;
   }

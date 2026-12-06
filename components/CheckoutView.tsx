@@ -32,7 +32,7 @@ type CepAddr = { street: string; district: string; city: string; uf: string };
  * pergunta direto ao ViaCEP. "Não encontrado" (null) só quando o ViaCEP confirma: a BrasilAPI às vezes devolve 404
  * para CEP válido quando os serviços dela estão fora. Lança erro se nenhum dos dois responder.
  */
-async function findCep(cep: string, signal: AbortSignal): Promise<CepAddr | null> {
+export async function findCep(cep: string, signal: AbortSignal): Promise<CepAddr | null> {
   try {
     const r = await fetch(`https://brasilapi.com.br/api/cep/v2/${cep}`, { signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]) });
     if (r.ok) {
