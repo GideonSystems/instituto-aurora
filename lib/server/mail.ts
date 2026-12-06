@@ -1,23 +1,11 @@
 import "server-only";
 import { after } from "next/server";
 import type { Admin } from "./ctx";
+import { emailHtml } from "../email-template.mjs";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-/** Texto simples + link do Meet viram um e-mail com a marca do Instituto. */
-function html(subject: string, body: string) {
-  const paras = esc(body).split("\n").map((p) => `<p style="margin:0 0 14px">${p.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" style="color:#0A2E25">$1</a>')}</p>`).join("");
-  return `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#F8F6F0;font-family:Montserrat,Arial,sans-serif;color:#1d2a26">
-<div style="max-width:560px;margin:0 auto;padding:32px 20px">
-<div style="background:#0A2E25;color:#F8F6F0;padding:22px 28px;border-radius:20px 20px 0 0"><span style="font-family:Georgia,serif;font-size:24px;letter-spacing:.5px">Instituto Aurora</span><br><span style="color:#D4AF37;font-family:Georgia,serif;font-style:italic">Desperte uma nova versão de si.</span></div>
-<div style="background:#fff;padding:28px;border:1px solid #e6e1d3;border-top:0;border-radius:0 0 20px 20px">
-<h1 style="font-family:Georgia,serif;font-weight:500;font-size:26px;color:#0A2E25;margin:0 0 18px">${esc(subject)}</h1>${paras}
-<p style="margin:24px 0 0"><a href="${SITE}/jornada" style="background:#D4AF37;color:#0A2E25;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:999px;display:inline-block">Abrir minha jornada</a></p>
-</div>
-<p style="font-size:12px;color:#6b746f;margin:18px 6px 0">Em crise ou risco imediato, ligue para o CVV: 188 (24 horas, gratuito). Você recebeu este e-mail porque tem uma conta no Instituto Aurora. Tratamos seus dados conforme a LGPD: ${SITE}/privacidade</p>
-</div></body></html>`;
-}
+/** Texto simples vira o e-mail com a marca do Instituto (modelo em lib/email-template.mjs). */
+const html = (subject: string, body: string) => emailHtml({ subject, body, site: SITE });
 
 /**
  * Fila de e-mails: registra em email_log (rápido) e envia pelo Resend depois que a resposta já saiu,
