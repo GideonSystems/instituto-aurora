@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  CalendarClock, Check, Cloud, CloudRain, CloudSun, Clock3, FileText, HeartHandshake, LogOut, Phone, Sparkles, Sun, Sunrise, Video,
-  type LucideIcon,
+  CalendarClock, Check, Clock3, FileText, HeartHandshake, LogOut, Phone, Sparkles, Sunrise, Video,
 } from "lucide-react";
 import { actions, apptsOf, creditsOf, enrollmentsFor, useDB, useReady } from "@/lib/store";
 import { fmtShort, hoursUntil, parseLocal, startOfDay, withinFreeChange } from "@/lib/agenda";
@@ -19,6 +18,7 @@ import { Wordmark } from "./Logo";
 import { deriveItems } from "@/lib/notifications";
 import type { Appointment, Checkin, Enrollment, Program, Therapist } from "@/lib/types";
 import { JourneySkeleton } from "./Skeleton";
+import { MOODS } from "./mood";
 
 function useNow(ms = 30_000) {
   const [now, setNow] = useState(() => new Date());
@@ -29,14 +29,6 @@ function useNow(ms = 30_000) {
   return now;
 }
 
-/** O clima da semana: a escala do check-in, do dia chuvoso ao amanhecer. */
-const MOODS: { label: string; icon: LucideIcon; color: string }[] = [
-  { label: "Muito difícil", icon: CloudRain, color: "#4a5e56" },
-  { label: "Difícil", icon: Cloud, color: "#7d8b84" },
-  { label: "Mais ou menos", icon: CloudSun, color: "#a8924a" },
-  { label: "Bem", icon: Sun, color: "#c79f22" },
-  { label: "Muito bem", icon: Sunrise, color: "#d4af37" },
-];
 
 export function Journey() {
   const db = useDB();

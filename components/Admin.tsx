@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   BookOpenText, CalendarDays, ChevronRight, CircleCheckBig, Download, ExternalLink, LayoutDashboard, LogOut, Menu,
   MessageCircle, Plus, RotateCcw, ScrollText, Search, Settings2, Stethoscope, AlertTriangle, UsersRound, Video, Wallet, X,
@@ -10,6 +10,7 @@ import {
 import { downloadPost } from "./Anamnese";
 import { Gate } from "./Gate";
 import { Mark } from "./Logo";
+import { NotificationBell } from "./NotificationBell";
 import { iconKeys } from "./ProgramIcon";
 import { actions, apptsOf, creditsOf, useDB, useReady } from "@/lib/store";
 import { brl, uid } from "@/lib/format";
@@ -34,21 +35,21 @@ const SECTIONS = [
 type SectionId = (typeof SECTIONS)[number]["id"];
 const isSection = (s: string): s is SectionId => SECTIONS.some((x) => x.id === s);
 
-/** Seção atual no endereço (#matriculas etc.): o botão voltar funciona e dá para mandar o link de uma seção. */
+const hrefOf = (s: SectionId) => (s === "visao" ? "/admin" : `/admin/${s}`);
+
+/** Seção atual no endereço (/admin/matriculas etc.): o botão voltar funciona e dá para mandar o link de uma seção.
+ *  A troca usa history.pushState, que o Next acompanha no usePathname sem recarregar a página. */
 function useSection(): [SectionId, (s: SectionId) => void] {
-  const [sec, setSec] = useState<SectionId>("visao");
+  const path = usePathname() ?? "/admin";
+  const seg = path.split("/")[2] ?? "";
+  const sec: SectionId = isSection(seg) ? seg : "visao";
   useEffect(() => {
-    const read = () => {
-      const h = location.hash.slice(1);
-      setSec(isSection(h) ? h : "visao");
-    };
-    read();
-    addEventListener("hashchange", read);
-    return () => removeEventListener("hashchange", read);
+    // Links antigos com # (ex.: /admin#matriculas) viram o endereço novo.
+    const h = location.hash.slice(1);
+    if (isSection(h)) history.replaceState(null, "", hrefOf(h));
   }, []);
   const go = (s: SectionId) => {
-    if (location.hash.slice(1) !== s) history.pushState(null, "", `#${s}`);
-    setSec(s);
+    if (location.pathname !== hrefOf(s)) history.pushState(null, "", hrefOf(s));
     document.getElementById("painel-conteudo")?.focus({ preventScroll: true });
     scrollTo({ top: 0 });
   };
@@ -95,6 +96,7 @@ export function Admin() {
             </button>
             <h1 className="min-w-0 truncate whitespace-nowrap font-display text-[1.6rem] leading-none text-emerald md:text-[1.9rem]">{current.label}</h1>
             <div className="ml-auto flex items-center gap-2">
+              <NotificationBell />
               <ClientSearch onPick={openEnrollment} />
             </div>
           </div>
@@ -145,7 +147,7 @@ function Sidebar({ sec, go, badges, onClose }: { sec: SectionId; go: (s: Section
           return (
             <li key={id}>
               <a
-                href={`#${id}`}
+                href={hrefOf(id)}
                 onClick={(e) => { e.preventDefault(); go(id); }}
                 aria-current={on ? "page" : undefined}
                 className={`group flex min-h-11 items-center gap-3 rounded-xl px-3 text-[0.92rem] transition-colors ${on ? "bg-paper text-emerald font-semibold" : "text-paper/80 hover:bg-paper/10 hover:text-paper"}`}
@@ -904,7 +906,7 @@ function EnrollmentDrawer({ e, onClose }: { e: Enrollment; onClose: () => void }
               <p className="flex items-center gap-2 font-semibold text-danger"><AlertTriangle size={16} aria-hidden /> {alerts.length} alerta{alerts.length === 1 ? "" : "s"} de risco sem tratamento</p>
               <p className="mt-1 text-ink">Leia o check-in ou a mensagem com a psicanalista e registre o contato.</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Link href="/terapeuta" className="btn btn-ghost btn-sm text-danger">Abrir atendimentos</Link>
+                <Link href={`/terapeuta/paciente/${e.id}`} className="btn btn-ghost btn-sm text-danger">Abrir no consultório</Link>
                 <button className="btn btn-ghost btn-sm text-ink-soft" onClick={() => alerts.forEach((a) => actions.handleAlert(a.id))}>Marcar como tratado</button>
               </div>
             </div>

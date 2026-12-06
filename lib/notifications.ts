@@ -53,24 +53,24 @@ export function deriveItems(db: DB, now: Date): Item[] {
   if (s.role === "terapeuta") {
     const mine = db.enrollments.filter((e) => e.therapistId === s.therapistId && e.status === "ativa");
     db.alerts.filter((a) => !a.handled && mine.some((e) => e.id === a.enrollmentId)).forEach((a) =>
-      items.push({ id: `alert:${a.id}`, kind: "pendencia", tone: "alerta", title: "Sinal de risco a atender", text: mine.find((e) => e.id === a.enrollmentId)?.clientName ?? "", href: "/terapeuta" }));
+      items.push({ id: `alert:${a.id}`, kind: "pendencia", tone: "alerta", title: "Sinal de risco a atender", text: mine.find((e) => e.id === a.enrollmentId)?.clientName ?? "", href: `/terapeuta/paciente/${a.enrollmentId}` }));
     db.appointments.filter((a) => a.therapistId === s.therapistId && a.status === "confirmado" && hoursUntil(a.start, now) < -1).forEach((a) =>
-      items.push({ id: `mark:${a.id}`, kind: "pendencia", title: "Marcar como realizado ou falta", text: `Encontro ${a.sessionNo} de ${mine.find((e) => e.id === a.enrollmentId)?.clientName ?? ""}, ${fmtShort(a.start)}.`, href: "/terapeuta" }));
+      items.push({ id: `mark:${a.id}`, kind: "pendencia", title: "Marcar como realizado ou falta", text: `Encontro ${a.sessionNo} de ${mine.find((e) => e.id === a.enrollmentId)?.clientName ?? ""}, ${fmtShort(a.start)}.`, href: `/terapeuta/paciente/${a.enrollmentId}` }));
     db.messages.filter((m) => m.authorRole === "cliente" && mine.some((e) => e.id === m.enrollmentId)).slice(-5).forEach((m) =>
-      items.push({ id: `msg:${m.id}`, kind: "aviso", title: "Nova dúvida de paciente", text: m.body.slice(0, 90), href: "/terapeuta" }));
+      items.push({ id: `msg:${m.id}`, kind: "aviso", title: "Nova dúvida de paciente", text: m.body.slice(0, 90), href: `/terapeuta/paciente/${m.enrollmentId}` }));
     db.appointments.filter((a) => a.therapistId === s.therapistId && a.status === "confirmado" && parseLocal(a.start).toDateString() === now.toDateString() && hoursUntil(a.start, now) > 0).forEach((a) =>
-      items.push({ id: `today:${a.id}`, kind: "aviso", title: "Encontro hoje", text: `${fmtShort(a.start)} · ${mine.find((e) => e.id === a.enrollmentId)?.clientName ?? ""}`, href: "/terapeuta" }));
+      items.push({ id: `today:${a.id}`, kind: "aviso", title: "Encontro hoje", text: `${fmtShort(a.start)} · ${mine.find((e) => e.id === a.enrollmentId)?.clientName ?? ""}`, href: `/terapeuta/paciente/${a.enrollmentId}` }));
   }
 
   if (s.role === "admin") {
     db.approvals.filter((a) => a.status === "pendente").forEach((a) =>
-      items.push({ id: `apr:${a.id}`, kind: "pendencia", title: "Aprovação pendente", text: a.kind.replace(/_/g, " "), href: "/admin" }));
+      items.push({ id: `apr:${a.id}`, kind: "pendencia", title: "Aprovação pendente", text: a.kind.replace(/_/g, " "), href: "/admin/aprovacoes" }));
     db.alerts.filter((a) => !a.handled).forEach((a) =>
-      items.push({ id: `alert:${a.id}`, kind: "pendencia", tone: "alerta", title: "Alerta de risco sem atendimento", text: db.enrollments.find((e) => e.id === a.enrollmentId)?.clientName ?? "", href: "/admin" }));
+      items.push({ id: `alert:${a.id}`, kind: "pendencia", tone: "alerta", title: "Alerta de risco sem atendimento", text: db.enrollments.find((e) => e.id === a.enrollmentId)?.clientName ?? "", href: "/admin/matriculas" }));
     db.payments.filter((p) => p.status === "aguardando_confirmacao").forEach((p) =>
-      items.push({ id: `pix:${p.id}`, kind: "pendencia", title: "Pix direto para conferir", text: `R$ ${(p.amountCents / 100).toFixed(2)}`, href: "/admin" }));
+      items.push({ id: `pix:${p.id}`, kind: "pendencia", title: "Pix direto para conferir", text: `R$ ${(p.amountCents / 100).toFixed(2)}`, href: "/admin/pagamentos" }));
     db.enrollments.filter((e) => now.getTime() - new Date(e.createdAt).getTime() < 864e5 && e.status === "ativa").forEach((e) =>
-      items.push({ id: `new:${e.id}`, kind: "aviso", title: "Nova matrícula", text: `${e.clientName} · ${progName(e.programId)}`, href: "/admin" }));
+      items.push({ id: `new:${e.id}`, kind: "aviso", title: "Nova matrícula", text: `${e.clientName} · ${progName(e.programId)}`, href: "/admin/matriculas" }));
   }
   return items;
 }

@@ -231,7 +231,7 @@ details[open] .chev {
 }
 
 .tabular {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 /* Rolagem horizontal suave só dentro de faixas (ex.: dias do calendário) */
