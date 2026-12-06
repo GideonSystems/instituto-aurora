@@ -25,7 +25,11 @@ export async function POST(req: Request) {
   const dataId = String(url.searchParams.get("data.id") ?? body.data?.id ?? url.searchParams.get("id") ?? "");
   if (!dataId || !/^[\w-]{1,64}$/.test(dataId)) return NextResponse.json({ ok: true, ignored: true });
 
-  if (checkSignature(req.headers.get("x-signature"), req.headers.get("x-request-id"), dataId) === false) {
+  // A assinatura é registrada sempre; só bloqueia com MP_WEBHOOK_ENFORCE=1 (ligar depois de ver avisos reais "ok" no log).
+  // Mesmo sem bloquear, um aviso falso não aprova nada: o status é relido na API do Mercado Pago.
+  const sig = checkSignature(req.headers.get("x-signature"), req.headers.get("x-request-id"), dataId);
+  console.log(`mp webhook ${type} ${dataId} assinatura=${sig === null ? "sem-segredo" : sig ? "ok" : "invalida"}${req.headers.get("x-signature") ? "" : " (sem cabeçalho)"}`);
+  if (sig === false && process.env.MP_WEBHOOK_ENFORCE === "1") {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
