@@ -219,7 +219,7 @@ export function CheckoutView({ slug }: { slug: string }) {
             <div>
               <label htmlFor="email" className="label">E-mail</label>
               <input id="email" type="email" inputMode="email" className="field" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!errors.email} />
-              <p className="hint">É com ele que você entra, sem senha.</p>
+              <p className="hint">É para onde enviamos a confirmação e os lembretes. Também serve para entrar.</p>
             </div>
             <div>
               <label htmlFor="phone" className="label">WhatsApp</label>
