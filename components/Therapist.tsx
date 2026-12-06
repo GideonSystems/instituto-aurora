@@ -188,6 +188,9 @@ function Sidebar({ mine, sel, open, onClose }: { mine: Enrollment[]; sel: string
       </ul>
 
       <div className="border-t border-paper/10 p-3 text-sm">
+        <a href={process.env.NEXT_PUBLIC_DESK_URL || "https://desk.centralaurora.com.br"} target="_blank" rel="noopener" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-paper/80 hover:bg-paper/10 hover:text-paper">
+          <MessageCircle size={17} aria-hidden className="text-gold/90" /> Desk Aurora (WhatsApp)
+        </a>
         {s.role === "admin" && (
           <Link href="/admin" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-paper/80 hover:bg-paper/10 hover:text-paper">
             <LayoutDashboard size={17} aria-hidden className="text-gold/90" /> Painel de gestão

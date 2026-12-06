@@ -30,11 +30,14 @@ const SECTIONS = [
   { id: "matriculas", label: "Matrículas", icon: UsersRound },
   { id: "pagamentos", label: "Pagamentos", icon: Wallet },
   { id: "programas", label: "Programas", icon: BookOpenText },
-  { id: "atendimento", label: "Atendimento comercial", icon: MessagesSquare },
+  { id: "atendimento", label: "Desk Aurora", icon: MessagesSquare },
   { id: "equipe", label: "Equipe e horários", icon: Stethoscope },
   { id: "configuracoes", label: "Configurações", icon: Settings2 },
   { id: "registros", label: "Registros", icon: ScrollText },
 ] as const;
+/** Desk Aurora: a central de atendimento (WhatsApp comercial, e-mail, IA), parte do sistema. */
+const DESK_URL = process.env.NEXT_PUBLIC_DESK_URL || "https://desk.centralaurora.com.br";
+
 type SectionId = (typeof SECTIONS)[number]["id"];
 const isSection = (s: string): s is SectionId => SECTIONS.some((x) => x.id === s);
 
@@ -169,6 +172,9 @@ function Sidebar({ sec, go, badges, onClose }: { sec: SectionId; go: (s: Section
         })}
       </ul>
       <div className="border-t border-paper/10 p-3 text-sm">
+        <a href={DESK_URL} target="_blank" rel="noopener" className="mb-1 flex min-h-11 items-center gap-3 rounded-xl bg-gold px-3 font-semibold text-emerald-deep hover:brightness-105">
+          <MessagesSquare size={17} aria-hidden /> <span className="flex-1">Abrir o Desk Aurora</span> <ExternalLink size={14} aria-hidden />
+        </a>
         <Link href="/terapeuta" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-paper/80 hover:bg-paper/10 hover:text-paper">
           <MessageCircle size={17} aria-hidden className="text-gold/90" /> Atendimentos e prontuários
         </Link>
@@ -1566,8 +1572,6 @@ function SettingsForm() {
   );
 }
 
-/** Central de atendimento comercial (Gideon Desk): WhatsApp comercial e e-mail, exibida dentro do painel. */
-const DESK_URL = process.env.NEXT_PUBLIC_DESK_URL || "https://desk.centralaurora.com.br";
 function Atendimento() {
   const db = useDB();
   const [loaded, setLoaded] = useState(false);
@@ -1575,8 +1579,8 @@ function Atendimento() {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-soft">
-        <p>Conecte o WhatsApp comercial em <strong className="text-ink">Configurações › Canais › Conectar WhatsApp</strong>, dentro da central abaixo.</p>
-        <a className="btn btn-ghost btn-sm text-emerald" href={DESK_URL} target="_blank" rel="noopener"><ExternalLink size={15} aria-hidden /> Abrir em tela cheia</a>
+        <p>WhatsApp comercial, e-mail e a IA Aurora. Para receber notificações no PC e no celular, abra o Desk na própria aba e ative em <strong className="text-ink">Configurações › Meu perfil</strong>.</p>
+        <a className="btn btn-primary btn-sm" href={DESK_URL} target="_blank" rel="noopener"><ExternalLink size={15} aria-hidden /> Abrir o Desk Aurora</a>
       </div>
       <div className="relative overflow-hidden rounded-[24px] border border-line bg-white" style={{ height: "calc(100dvh - 11rem)", minHeight: "32rem" }}>
         {!loaded && <div className="absolute inset-0 grid place-items-center text-sm text-ink-soft" aria-live="polite">Carregando a central…</div>}
