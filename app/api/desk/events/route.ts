@@ -42,6 +42,8 @@ function authorized(req: Request): boolean {
   return timingSafeEqual(Buffer.from(given), Buffer.from(secret));
 }
 
+/** O banco deste site devolve datas como texto; aceita os dois. */
+const iso = (value: Date | string) => new Date(value).toISOString();
 const brl = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const first = (name: string) => (name || "").trim().split(/\s+/).slice(0, 2).join(" ");
 
@@ -54,24 +56,24 @@ export async function GET(req: Request) {
   const pool = pgPool();
 
   const [audit, enrollments, messages, risks] = await Promise.all([
-    pool.query<{ id: string; at: Date; action: string; actor: string; detail: string }>(
+    pool.query<{ id: string; at: Date | string; action: string; actor: string; detail: string }>(
       `select id, created_at at, action, actor, detail from audit_log
        where created_at > $1 and action = any($2) order by created_at limit ${MAX}`,
       [since, Object.keys(ACTIONS)],
     ),
-    pool.query<{ id: string; at: Date; client_name: string; program: string; price_cents: number; agreed_price_cents: number | null; therapist: string | null }>(
+    pool.query<{ id: string; at: Date | string; client_name: string; program: string; price_cents: number; agreed_price_cents: number | null; therapist: string | null }>(
       `select e.id, e.created_at at, e.client_name, p.name program, e.price_cents, e.agreed_price_cents, t.short therapist
        from enrollments e join programs p on p.id = e.program_id left join therapists t on t.id = e.therapist_id
        where e.created_at > $1 and p.slug <> 'atendimento-anterior' order by e.created_at limit ${MAX}`,
       [since],
     ),
-    pool.query<{ id: string; at: Date; client_name: string; therapist: string | null }>(
+    pool.query<{ id: string; at: Date | string; client_name: string; therapist: string | null }>(
       `select m.id, m.created_at at, e.client_name, t.short therapist
        from messages m join enrollments e on e.id = m.enrollment_id left join therapists t on t.id = e.therapist_id
        where m.created_at > $1 and m.author_role = 'cliente' order by m.created_at limit ${MAX}`,
       [since],
     ),
-    pool.query<{ id: string; at: Date; client_name: string }>(
+    pool.query<{ id: string; at: Date | string; client_name: string }>(
       `select r.id, r.created_at at, e.client_name from risk_alerts r join enrollments e on e.id = r.enrollment_id
        where r.created_at > $1 order by r.created_at limit ${MAX}`,
       [since],
@@ -82,7 +84,7 @@ export async function GET(req: Request) {
   const ids = [...new Set(audit.rows.map((r) => UUID.exec(r.detail)?.[1]).filter(Boolean))] as string[];
   const names = new Map<string, string>();
   if (ids.length) {
-    const found = await pool.query<{ id: string; client_name: string }>("select id, client_name from enrollments where id = any($1)", [ids]);
+    const found = await pool.query<{ id: string; client_name: string }>("select id, client_name from enrollments where id = any($1::uuid[])", [ids]);
     for (const row of found.rows) names.set(row.id, row.client_name);
   }
 
@@ -95,13 +97,13 @@ export async function GET(req: Request) {
       const body = [who ? first(who) : null, amount, r.actor && !["checkout", "mercadopago", "sistema"].includes(r.actor) ? `por ${r.actor}` : null]
         .filter(Boolean)
         .join(" · ");
-      return { id: `a:${r.id}`, at: r.at.toISOString(), kind: meta.kind, title: meta.title, body: body || "Veja os detalhes no painel.", url: `${SITE}/admin/${meta.section}` };
+      return { id: `a:${r.id}`, at: iso(r.at), kind: meta.kind, title: meta.title, body: body || "Veja os detalhes no painel.", url: `${SITE}/admin/${meta.section}` };
     }),
     ...enrollments.rows.map((r) => {
       const value = r.agreed_price_cents ?? (r.price_cents || null);
       return {
         id: `e:${r.id}`,
-        at: r.at.toISOString(),
+        at: iso(r.at),
         kind: "matricula" as const,
         title: "Nova matrícula",
         body: [first(r.client_name), r.program, value ? brl(value) : null, r.therapist ? `com ${r.therapist}` : null].filter(Boolean).join(" · "),
@@ -110,7 +112,7 @@ export async function GET(req: Request) {
     }),
     ...messages.rows.map((r) => ({
       id: `m:${r.id}`,
-      at: r.at.toISOString(),
+      at: iso(r.at),
       kind: "mensagem" as const,
       title: `Mensagem de ${first(r.client_name)}`,
       body: r.therapist ? `Nova mensagem na jornada, para ${r.therapist}.` : "Nova mensagem na jornada.",
@@ -118,7 +120,7 @@ export async function GET(req: Request) {
     })),
     ...risks.rows.map((r) => ({
       id: `r:${r.id}`,
-      at: r.at.toISOString(),
+      at: iso(r.at),
       kind: "risco" as const,
       title: "Alerta de risco",
       body: `${first(r.client_name)} precisa de atenção agora.`,
